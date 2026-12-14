@@ -15,7 +15,7 @@
    ============================================================ */
 "use strict";
 
-var VERSION = "jenn-nico-v4";
+var VERSION = "jenn-nico-v5";
 var CORE = [
   "./",
   "./index.html",
