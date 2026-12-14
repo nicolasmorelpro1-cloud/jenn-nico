@@ -1,23 +1,21 @@
 /* ============================================================
    Jenn + Nico — service worker (PWA installable, hors ligne, push)
    ------------------------------------------------------------
-   DÉPLOIEMENT GITHUB PAGES (Zelda) :
-   copier CE fichier à la racine du dépôt, à côté de index.html,
-   sous le nom sw.js. Un service worker ne contrôle que les pages
-   situées sous son propre dossier : dans assets/, il ne pourrait
-   pas gérer l'appli. Le manifeste et les icônes restent dans
-   assets/ (index.html les référence déjà ainsi).
+   À la racine du dépôt, à côté de index.html : un service
+   worker ne contrôle que les pages situées sous son dossier.
+   Il sert aussi de service worker Firebase Cloud Messaging
+   (l'appli le passe à register() : pas de fichier
+   firebase-messaging-sw.js séparé, un seul SW par périmètre).
 
-   MISES À JOUR : à chaque déploiement d'une nouvelle version,
-   incrémenter VERSION ci-dessous. Le navigateur vérifiera le
-   fichier à chaque ouverture, téléchargera la nouvelle version
-   en arrière-plan et l'appli affichera « Nouvelle version prête »
-   avec un bouton Mettre à jour (ou application automatique au
-   prochain lancement).
+   MISES À JOUR : à chaque déploiement, incrémenter VERSION.
+   Le navigateur vérifiera le fichier à chaque ouverture,
+   téléchargera la nouvelle version en arrière-plan et l'appli
+   affichera « Nouvelle version prête » (ou application
+   automatique au prochain lancement).
    ============================================================ */
 "use strict";
 
-var VERSION = "jenn-nico-v1";
+var VERSION = "jenn-nico-v2";
 var CORE = [
   "./",
   "./index.html",
@@ -55,7 +53,7 @@ self.addEventListener("fetch", function (event) {
   var req = event.request;
   if (req.method !== "GET") return;
   var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; /* polices, synchro Drive : réseau direct */
+  if (url.origin !== self.location.origin) return; /* polices, synchro, Firebase : réseau direct */
 
   if (req.mode === "navigate") {
     /* Pages : réseau d'abord (toujours la dernière version),
@@ -87,30 +85,52 @@ self.addEventListener("fetch", function (event) {
   );
 });
 
-/* Notifications instantanées (cœurs + relais), une fois le relais
-   d'envoi branché (voir CONFIG.PUSH dans index.html). */
+/* ---------- notifications instantanées (Firebase) ----------
+   Format FCM : { notification:{title,body}, data:{...} }.
+   Le script Apps Script met dans data : type, id, url, urgent,
+   et actions (JSON) pour les boutons « Je prends le relais » /
+   « ♥ ». L'espace « Entre nous » n'envoie jamais de push. */
 self.addEventListener("push", function (event) {
-  var data = {};
-  try { data = event.data.json(); }
-  catch (e) { data = { title: "Jenn + Nico", body: event.data && event.data.text() }; }
-  event.waitUntil(self.registration.showNotification(data.title || "Jenn + Nico", {
-    body: data.body || "",
+  var payload = {};
+  try { payload = event.data.json(); }
+  catch (e) { payload = { notification: { title: "Jenn + Nico", body: event.data && event.data.text() } }; }
+  var n = payload.notification || {};
+  var d = payload.data || {};
+  var actions = [];
+  try { actions = JSON.parse(d.actions || "[]"); } catch (e) { actions = []; }
+  event.waitUntil(self.registration.showNotification(n.title || "Jenn + Nico 💜", {
+    body: n.body || "",
     icon: "icon-192.svg",
     badge: "icon-192.svg",
-    vibrate: [120, 60, 120],
-    tag: data.tag || "jennico",
-    data: { url: data.url || "./" }
+    vibrate: d.urgent === "1" ? [200, 80, 200, 80, 200] : [120, 60, 120],
+    tag: d.tag || (d.type && d.id ? d.type + "-" + d.id : "jennico"),
+    renotify: true,
+    requireInteraction: d.urgent === "1",
+    actions: actions,
+    data: { url: d.url || "./", type: d.type || "", id: d.id || "" }
   }));
 });
 
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
+  var data = event.notification.data || {};
+  var target = data.url || "./";
+  if (event.action === "ack-relay" && data.id) {
+    target = "./?ackRelay=" + encodeURIComponent(data.id);
+  }
+  var targetUrl = new URL(target, self.location.href).href;
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
       for (var i = 0; i < list.length; i++) {
-        if ("focus" in list[i]) return list[i].focus();
+        var client = list[i];
+        if (client.url.indexOf(self.location.origin) === 0 && "focus" in client) {
+          if (event.action === "ack-relay" && "navigate" in client) {
+            return client.navigate(targetUrl).then(function (c) { return c && c.focus(); });
+          }
+          return client.focus();
+        }
       }
-      return clients.openWindow((event.notification.data && event.notification.data.url) || "./");
+      return clients.openWindow(targetUrl);
     })
   );
 });
