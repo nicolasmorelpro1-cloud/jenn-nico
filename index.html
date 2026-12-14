@@ -1447,6 +1447,58 @@ h3,.panel h3,.note h3,.list-head h3,.idea h3,.feat-row h3,
 .onetap-expand:active{transform:scale(.97);background:rgba(126,74,168,.14)}
 .onetap-expand .chev{font-size:19px;line-height:1;color:var(--coral-d);font-weight:800}
 .onetap-expand[hidden]{display:none}
+
+/* ============================================================
+   FOREST, BILLY & DJANGO : ils passent une tête, au hasard
+   Petite tête de chat ou de chien qui glisse depuis un bord, regarde,
+   cligne des yeux, puis repart sans raison. Jamais gênante :
+   elle reste collée au bord, sous les fenêtres et les alertes,
+   et ne capte le toucher que lorsqu’elle est visible.
+   Un tap = attrapé ! Bravo, étoiles, compteur et pluie de cœurs.
+   ============================================================ */
+.cat-pop{position:fixed;z-index:45;width:100px;padding:0;border:0;background:none;
+  visibility:hidden;pointer-events:none;
+  transition:transform .95s cubic-bezier(.34,1.35,.64,1),visibility 0s linear .95s;
+  -webkit-tap-highlight-color:transparent}
+.cat-pop.from-left{left:0;transform:translateX(-118%) rotate(-7deg)}
+.cat-pop.from-right{right:0;transform:translateX(118%) rotate(7deg)}
+.cat-pop.show{visibility:visible;pointer-events:auto;
+  transition:transform .95s cubic-bezier(.34,1.35,.64,1),visibility 0s}
+.cat-pop.from-left.show{transform:translateX(-36%) rotate(0deg)}
+.cat-pop.from-right.show{transform:translateX(36%) rotate(0deg)}
+.cat-pop .cat-flip{display:block;filter:drop-shadow(0 10px 18px rgba(34,28,64,.28))}
+.cat-pop.from-right .cat-flip{transform:scaleX(-1)}
+.cat-pop svg{display:block;width:100%;height:auto;overflow:visible}
+.cat-pop.show .cat-tilt{animation:catTilt 3.4s ease-in-out infinite;transform-origin:50% 70%}
+@keyframes catTilt{0%,100%{transform:rotate(-2.4deg)}50%{transform:rotate(2.4deg)}}
+.cat-pop .cat-eyes{transform-box:fill-box;transform-origin:center;animation:catBlink 4.8s ease-in-out infinite}
+@keyframes catBlink{0%,91%,100%{transform:scaleY(1)}94.5%{transform:scaleY(.08)}97%{transform:scaleY(1)}}
+.cat-pop.happy .cat-eyes{animation:none;transform:scaleY(.18)}
+.cat-pop .cat-name{display:block;width:max-content;max-width:100%;margin:-4px auto 0;
+  font-family:var(--sans);font-size:12.5px;font-weight:800;letter-spacing:.02em;color:var(--ink);
+  background:var(--card);border:1.5px solid var(--line-soft);border-radius:999px;padding:3px 12px;
+  box-shadow:var(--shadow)}
+.cat-pop.from-left .cat-name{transform:translateX(17px)}
+.cat-pop.from-right .cat-name{transform:translateX(-17px)}
+.cat-pop .cat-heart{position:absolute;top:6px;color:var(--coral);pointer-events:none;
+  font-size:19px;line-height:1;opacity:0;animation:catHeart 1.15s ease-out forwards;
+  text-shadow:0 2px 10px rgba(176,74,104,.45)}
+@keyframes catHeart{0%{transform:translateY(8px) scale(.6) rotate(-8deg);opacity:0}
+  22%{opacity:1}100%{transform:translateY(-52px) scale(1.15) rotate(9deg);opacity:0}}
+/* pluie de cœurs douce quand on attrape Forest, Billy ou Django */
+.cat-rain{position:fixed;inset:0;z-index:58;pointer-events:none;overflow:hidden}
+.cat-rain span{position:absolute;top:-40px;line-height:1;opacity:0;
+  animation:catRainFall linear forwards;text-shadow:0 2px 12px rgba(176,74,104,.35)}
+@keyframes catRainFall{0%{transform:translate(0,-5vh) rotate(-10deg);opacity:0}
+  12%{opacity:.85}55%{transform:translate(14px,52vh) rotate(8deg);opacity:.75}
+  100%{transform:translate(-8px,108vh) rotate(-6deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  /* pas de glissement ni de clignement : le JS ne fait pas
+     apparaître les animaux automatiquement dans ce mode */
+  .cat-pop{transition:none}
+  .cat-pop.show .cat-tilt,.cat-pop .cat-eyes,.cat-pop .cat-heart{animation:none}
+  .cat-rain{display:none}
+}
 </style>
 </head>
 <body>
@@ -2328,7 +2380,7 @@ function toast(msg){
   var t = document.getElementById("toast");
   t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3400);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, msg.length > 70 ? 5600 : 3400);
 }
 
 /* ---------- navigation ---------- */
@@ -3589,7 +3641,14 @@ function renderPoints(){
       '<span style="display:block;height:100%;width:'+Math.round(score/maxScore*100)+'%;background:var(--'+who+');border-radius:99px"></span></span>' +
       "<strong>⭐ "+score+"</strong></div>";
   }
-  var counts = { coeur:0, courses:0, alerte:0, maison:0, relais:0, date:0, defi:0, quete:0, enquete:0 };
+  var counts = { coeur:0, courses:0, alerte:0, maison:0, relais:0, date:0, defi:0, quete:0, enquete:0, chat:0 };
+  var catCatches = { forest:0, billy:0, django:0 };
+  alive(state.points).forEach(function(p){
+    if(p.kind !== "chat") return;
+    if(String(p.refId||"").indexOf("chat-forest-") === 0) catCatches.forest++;
+    if(String(p.refId||"").indexOf("chat-billy-") === 0) catCatches.billy++;
+    if(String(p.refId||"").indexOf("chat-django-") === 0) catCatches.django++;
+  });
   var enqueteAffaires = (typeof enqSolvedCount==="function") ? enqSolvedCount() : 0;
   var enqueteDevinettes = alive(state.games||[]).filter(function(g){ return g.kind==="devinette-jour" && g.doneBy && (g.doneBy.nico || g.doneBy.jenn); }).length;
   alive(state.points).forEach(function(p){ if(counts[p.kind]!==undefined) counts[p.kind]++; });
@@ -3606,6 +3665,7 @@ function renderPoints(){
     { icon:"🔎", name:"Première étape d’enquête résolue", cur:counts.enquete, goal:1 },
     { icon:"🦆", name:"Détectives canards, 3 affaires résolues", cur:enqueteAffaires, goal:3 },
     { icon:"💡", name:"7 devinettes du jour trouvées", cur:enqueteDevinettes, goal:7 },
+    { icon:"🐾", name:"10 animaux attrapés (Forest, Billy & Django)", cur:counts.chat, goal:10 },
     { icon:"🎁", name:"Première récompense débloquée", cur:claimedRewards, goal:1 },
     { icon:"🤝", name:"Semaine ensemble, 60 étoiles", cur:week, goal:weekGoal }
   ];
@@ -3616,6 +3676,7 @@ function renderPoints(){
     scoreRow("nico", nico) + scoreRow("jenn", jenn) +
     '<div class="mini-row"><span>🤝</span><span class="grow">Ensemble contre la semaine</span><strong>⭐ '+week+" / "+weekGoal+"</strong></div>" +
     '<div class="quest-bar"><i style="width:'+Math.min(100,Math.round(week/weekGoal*100))+'%"></i></div>' +
+    '<div class="mini-row"><span>🐾</span><span class="grow">Animaux attrapés quand ils passent une tête</span><strong>Forest × '+catCatches.forest+" · Billy × "+catCatches.billy+" · Django × "+catCatches.django+"</strong></div>" +
     '<div class="mini-row" style="margin-top:8px"><span class="grow">Niveau de couple : <strong>'+esc(level.name)+"</strong>" +
       (next ? ' <span class="meta">· encore ⭐ '+(next.at-total)+" pour "+esc(next.name)+"</span>" : ' <span class="meta">· niveau max, canards légendaires !</span>') +
       '</span><span class="badge both">⭐ '+available+" à dépenser</span></div>" +
@@ -5720,6 +5781,233 @@ setInterval(function(){ if(!document.hidden){ syncNow(); checkLoveInbox(); } }, 
 window.addEventListener("online", function(){ renderSync(); syncNow(); toast("Retour du réseau — synchronisation"); });
 window.addEventListener("offline", function(){ renderSync(); toast("Hors ligne — tout reste enregistré ici"); });
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) syncNow(); });
+
+/* ---------- Forest, Billy & Django passent une tête, au hasard ----------
+   De temps en temps, sans raison, une petite tête glisse
+   depuis un bord de l’écran, regarde un moment, puis repart.
+   Parfois les deux en même temps, un de chaque côté.
+   Un tap = « Bravo, tu as réussi à attraper… », des étoiles,
+   un compteur par animal et une pluie de cœurs douce.
+   Jamais gênant : rien pendant le choix du profil, une fenêtre,
+   une alerte plein écran ou une saisie en cours, et aucune
+   apparition automatique si les animations sont réduites. */
+(function(){
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var CATS = [
+    /* Forest, le mâle blanc et noir : tache noire sur l’œil et l’oreille */
+    { name:"Forest", fur:"#fffdf8", shade:"#e9e2d6", stripe:null, patch:"#2e2a33", bow:null,
+      innerEar:"#f2b8c6", eye:"#4a7a5c", nose:"#e58aa5", whisker:"rgba(96,82,70,.55)",
+      blush:"rgba(240,168,188,.5)", cri:"miaou tendre, je suis là" },
+    /* Billy, la femelle grise : pelage gris rayé, petit nœud rose */
+    { name:"Billy", fur:"#939aab", shade:"#aab1c0", stripe:"#626a7e", patch:null, bow:"#d96a8c",
+      innerEar:"#e8a7b8", eye:"#5f9e6e", nose:"#d97b96", whisker:"rgba(255,255,255,.8)",
+      blush:"rgba(240,168,188,.4)", cri:"miaou tendre, je veillais sur vous" },
+    /* Django, le chien fauve aux oreilles tombantes */
+    { name:"Django", dog:true, fur:"#c98d54", shade:"#f3e3cb", ear:"#96683c",
+      eye:"#5a3d24", nose:"#3a2c28", blush:"rgba(240,168,188,.35)",
+      cri:"wouf tendre, je suis là" }
+  ];
+  function catSvg(c){
+    var stripes = c.stripe
+      ? '<path d="M48 33q2 7 0 13M60 31v14M72 33q-2 7 0 13" stroke="' + c.stripe + '" stroke-width="4" stroke-linecap="round" fill="none"/>'
+        + '<path d="M24 58q6 2 10 6M96 58q-6 2-10 6" stroke="' + c.stripe + '" stroke-width="3.4" stroke-linecap="round" fill="none"/>'
+      : '<ellipse cx="88" cy="48" rx="17" ry="21" fill="' + c.patch + '"/>'
+        + '<ellipse cx="30" cy="88" rx="12" ry="9" fill="' + c.patch + '" opacity=".9"/>';
+    return '<svg viewBox="0 0 120 112" aria-hidden="true" focusable="false">'
+      + '<defs><clipPath id="catHead-' + c.name + '"><ellipse cx="60" cy="64" rx="43" ry="37"/></clipPath></defs>'
+      + '<polygon points="28,46 21,13 53,30" fill="' + c.fur + '" stroke="' + c.fur + '" stroke-width="8" stroke-linejoin="round"/>'
+      + '<polygon points="92,46 99,13 67,30" fill="' + c.fur + '" stroke="' + c.fur + '" stroke-width="8" stroke-linejoin="round"/>'
+      + '<polygon points="30,40 27,22 45,32" fill="' + c.innerEar + '"/>'
+      + '<polygon points="90,40 93,22 75,32" fill="' + c.innerEar + '"/>'
+      + (c.patch ? '<polygon points="92,46 99,13 67,30" fill="' + c.patch + '" stroke="' + c.patch + '" stroke-width="8" stroke-linejoin="round"/>'
+                   + '<polygon points="90,40 93,22 75,32" fill="' + c.innerEar + '"/>' : '')
+      + '<ellipse cx="60" cy="64" rx="43" ry="37" fill="' + c.fur + '" stroke="rgba(60,50,80,.2)" stroke-width="1.5"/>'
+      + '<g clip-path="url(#catHead-' + c.name + ')">' + stripes
+      + '<ellipse cx="60" cy="88" rx="21" ry="13" fill="' + c.shade + '" opacity=".5"/></g>'
+      + '<ellipse cx="33" cy="79" rx="6.5" ry="3.6" fill="' + c.blush + '"/>'
+      + '<ellipse cx="87" cy="79" rx="6.5" ry="3.6" fill="' + c.blush + '"/>'
+      + '<g class="cat-eyes">'
+      + '<ellipse cx="44" cy="62" rx="5.6" ry="7.2" fill="' + c.eye + '"/>'
+      + '<ellipse cx="76" cy="62" rx="5.6" ry="7.2" fill="' + c.eye + '"/>'
+      + '<ellipse cx="44" cy="62" rx="2" ry="4.6" fill="#2b2440"/>'
+      + '<ellipse cx="76" cy="62" rx="2" ry="4.6" fill="#2b2440"/>'
+      + '<circle cx="42.2" cy="59" r="1.7" fill="#fff"/><circle cx="74.2" cy="59" r="1.7" fill="#fff"/></g>'
+      + '<path d="M54.5 75.5Q60 72.5 65.5 75.5Q63.5 81.5 60 81.5Q56.5 81.5 54.5 75.5Z" fill="' + c.nose + '"/>'
+      + '<path d="M60 81.5q0 5.5-6.5 5.5M60 81.5q0 5.5 6.5 5.5" stroke="rgba(60,50,80,.55)" stroke-width="1.8" stroke-linecap="round" fill="none"/>'
+      + '<path d="M31 73 9 69M31 79l-21 3M89 73l22-4M89 79l21 3" stroke="' + c.whisker + '" stroke-width="1.7" stroke-linecap="round"/>'
+      + '<ellipse cx="95" cy="99" rx="13" ry="10" fill="' + c.fur + '" stroke="rgba(60,50,80,.2)" stroke-width="1.5"/>'
+      + '<path d="M90 92v6M99 92v6" stroke="rgba(60,50,80,.35)" stroke-width="1.7" stroke-linecap="round"/>'
+      + (c.bow ? '<g><polygon points="88,26 74,18 76,34" fill="' + c.bow + '"/>'
+                 + '<polygon points="88,26 102,18 100,34" fill="' + c.bow + '"/>'
+                 + '<circle cx="88" cy="26" r="4.6" fill="#b94a6e"/></g>' : '')
+      + '</svg>';
+  }
+  function dogSvg(c){
+    return '<svg viewBox="0 0 120 112" aria-hidden="true" focusable="false">'
+      + '<ellipse cx="23" cy="58" rx="14" ry="31" fill="' + c.ear + '" transform="rotate(13 23 58)"/>'
+      + '<ellipse cx="97" cy="58" rx="14" ry="31" fill="' + c.ear + '" transform="rotate(-13 97 58)"/>'
+      + '<ellipse cx="60" cy="60" rx="40" ry="38" fill="' + c.fur + '" stroke="rgba(60,50,80,.2)" stroke-width="1.5"/>'
+      + '<path d="M52 24q8-4 16 0l-3 26q-5 3-10 0Z" fill="' + c.shade + '" opacity=".85"/>'
+      + '<ellipse cx="42" cy="44" rx="6" ry="3.4" fill="' + c.shade + '" opacity=".8"/>'
+      + '<ellipse cx="78" cy="44" rx="6" ry="3.4" fill="' + c.shade + '" opacity=".8"/>'
+      + '<ellipse cx="32" cy="74" rx="6.5" ry="3.6" fill="' + c.blush + '"/>'
+      + '<ellipse cx="88" cy="74" rx="6.5" ry="3.6" fill="' + c.blush + '"/>'
+      + '<g class="cat-eyes">'
+      + '<ellipse cx="43" cy="56" rx="5.4" ry="6.6" fill="' + c.eye + '"/>'
+      + '<ellipse cx="77" cy="56" rx="5.4" ry="6.6" fill="' + c.eye + '"/>'
+      + '<circle cx="41.2" cy="53" r="1.7" fill="#fff"/><circle cx="75.2" cy="53" r="1.7" fill="#fff"/></g>'
+      + '<ellipse cx="60" cy="83" rx="22" ry="16" fill="' + c.shade + '"/>'
+      + '<ellipse cx="60" cy="77" rx="9" ry="6.4" fill="' + c.nose + '"/>'
+      + '<circle cx="56.5" cy="74.8" r="1.8" fill="rgba(255,255,255,.55)"/>'
+      + '<path d="M60 83.5q0 5-7 5M60 83.5q0 5 7 5" stroke="rgba(60,50,80,.55)" stroke-width="1.8" stroke-linecap="round" fill="none"/>'
+      + '<ellipse cx="60" cy="95" rx="6.6" ry="7.6" fill="#e58aa5"/>'
+      + '<path d="M60 90v9" stroke="rgba(160,70,100,.6)" stroke-width="1.5" stroke-linecap="round"/>'
+      + '<ellipse cx="95" cy="99" rx="13" ry="10" fill="' + c.fur + '" stroke="rgba(60,50,80,.2)" stroke-width="1.5"/>'
+      + '<path d="M90 92v6M99 92v6" stroke="rgba(60,50,80,.35)" stroke-width="1.7" stroke-linecap="round"/>'
+      + '</svg>';
+  }
+  function rand(min, max){ return min + Math.random() * (max - min); }
+  function busy(){
+    if(document.hidden) return true;
+    if(document.querySelector(".gate.open,.overlay.open,.love-overlay.open,"
+      + ".relais-overlay.open,.tell-overlay.open,.grocery-overlay.open")) return true;
+    var a = document.activeElement;
+    return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT"));
+  }
+  var slots = [0, 1].map(function(){
+    var el = document.createElement("button");
+    el.type = "button";
+    el.className = "cat-pop";
+    el.setAttribute("aria-hidden", "true");
+    el.tabIndex = -1;
+    document.body.appendChild(el);
+    return { el:el, cat:null, timer:null, shown:false };
+  });
+  var lastCat = -1, sameStreak = 0, scheduleTimer = null;
+  function pickCat(){
+    var i = Math.floor(Math.random() * CATS.length);
+    if(i === lastCat && sameStreak >= 1)
+      i = (i + 1 + Math.floor(Math.random() * (CATS.length - 1))) % CATS.length;
+    sameStreak = (i === lastCat) ? sameStreak + 1 : 0;
+    lastCat = i;
+    return CATS[i];
+  }
+  function scheduleNext(){
+    clearTimeout(scheduleTimer);
+    if(slots.some(function(s){ return s.shown; })) return;
+    scheduleTimer = setTimeout(tryPop, rand(45000, 105000));
+  }
+  function hide(slot){
+    clearTimeout(slot.timer);
+    slot.shown = false;
+    slot.el.classList.remove("show", "happy");
+    slot.el.setAttribute("aria-hidden", "true");
+    slot.el.tabIndex = -1;
+    scheduleNext();
+  }
+  function show(slot, cat, side){
+    slot.cat = cat;
+    slot.caught = false;
+    slot.shown = true;
+    slot.el.innerHTML = '<span class="cat-flip"><span class="cat-tilt" style="display:block">'
+      + (cat.dog ? dogSvg(cat) : catSvg(cat)) + '</span></span><span class="cat-name">' + cat.name + '</span>';
+    slot.el.className = "cat-pop " + side;
+    slot.el.style.top = rand(15, 55) + "%";
+    slot.el.setAttribute("aria-label", "Attraper " + cat.name);
+    slot.el.removeAttribute("aria-hidden");
+    slot.el.tabIndex = 0;
+    /* un souffle pour que le navigateur parte bien du bord */
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      if(slot.shown) slot.el.classList.add("show");
+    }); });
+    slot.timer = setTimeout(function(){ hide(slot); }, rand(5200, 7800));
+  }
+  function tryPop(){
+    if(reducedMotion.matches){ scheduleTimer = setTimeout(tryPop, 60000); return; }
+    if(busy()){ scheduleTimer = setTimeout(tryPop, rand(12000, 20000)); return; }
+    var side = Math.random() < .5 ? "from-left" : "from-right";
+    show(slots[0], pickCat(), side);
+    if(Math.random() < .14){ /* parfois les deux, un de chaque côté */
+      var others = CATS.filter(function(c){ return c !== slots[0].cat; });
+      var other = others[Math.floor(Math.random() * others.length)];
+      setTimeout(function(){
+        if(!slots[0].shown || busy() || reducedMotion.matches) return;
+        show(slots[1], other, side === "from-left" ? "from-right" : "from-left");
+      }, rand(700, 1600));
+    }
+  }
+  function heartRain(){
+    if(reducedMotion.matches) return;
+    var rain = document.createElement("div");
+    rain.className = "cat-rain";
+    rain.setAttribute("aria-hidden", "true");
+    var colors = ["#c65d82", "#e3a0b2", "#a9853d", "#8f6fc0"];
+    for(var i = 0; i < 18; i++){
+      var h = document.createElement("span");
+      h.textContent = "♥";
+      h.style.left = rand(2, 96) + "%";
+      h.style.fontSize = rand(15, 30) + "px";
+      h.style.color = colors[i % colors.length];
+      h.style.animationDuration = rand(2.2, 3.4) + "s";
+      h.style.animationDelay = rand(0, .7) + "s";
+      rain.appendChild(h);
+    }
+    document.body.appendChild(rain);
+    setTimeout(function(){ rain.remove(); }, 4600);
+  }
+  function catchCounts(){
+    var counts = { forest:0, billy:0, django:0 };
+    alive(state.points).forEach(function(p){
+      if(p.kind !== "chat") return;
+      var ref = String(p.refId || "");
+      if(ref.indexOf("chat-forest-") === 0) counts.forest++;
+      if(ref.indexOf("chat-billy-") === 0) counts.billy++;
+      if(ref.indexOf("chat-django-") === 0) counts.django++;
+    });
+    return counts;
+  }
+  slots.forEach(function(slot){
+    slot.el.addEventListener("click", function(){
+      if(!slot.shown || !slot.cat || slot.caught || !profile) return;
+      slot.caught = true;
+      clearTimeout(slot.timer);
+      slot.el.classList.add("happy");
+      for(var i = 0; i < 4; i++){
+        var h = document.createElement("span");
+        h.className = "cat-heart";
+        h.textContent = "♥";
+        h.style.left = rand(38, 78) + "%";
+        h.style.animationDelay = (i * 0.13) + "s";
+        slot.el.appendChild(h);
+        (function(node){ setTimeout(function(){ node.remove(); }, 1900); })(h);
+      }
+      /* attrapé : étoiles pour celui qui tape, compteur par animal,
+         synchronisés comme le reste via la collection des points.
+         Douce limite : 8 attrapes étoilées par jour et par personne,
+         ensuite le compteur continue sans gonfler les étoiles. */
+      var cat = slot.cat;
+      var todayCaught = alive(state.points).filter(function(p){
+        return p.kind === "chat" && p.who === profile && p.day === todayKey();
+      }).length;
+      var pts = todayCaught < 8 ? 3 : 0;
+      mutate(function(){
+        award(profile, "chat", pts,
+          "Bravo, tu as réussi à attraper " + cat.name + " 🐾" + (pts ? "" : " (étoiles du jour déjà gagnées)"),
+          "chat-" + cat.name.toLowerCase() + "-" + uid());
+      });
+      var counts = catchCounts();
+      toast("Bravo, tu as réussi à attraper " + cat.name + " ! "
+        + (pts ? "⭐ +" + pts + " étoiles · " : "")
+        + "Forest × " + counts.forest + " · Billy × " + counts.billy
+        + " · Django × " + counts.django + " — " + cat.cri + " 💜");
+      heartRain();
+      if(navigator.vibrate) navigator.vibrate(30);
+      slot.timer = setTimeout(function(){ hide(slot); }, 1400);
+    });
+  });
+  /* première visite assez tôt pour être découverte, ensuite au hasard */
+  scheduleTimer = setTimeout(tryPop, rand(9000, 16000));
+})();
 </script>
 </body>
 </html>
