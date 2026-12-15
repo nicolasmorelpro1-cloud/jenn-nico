@@ -1500,6 +1500,20 @@ details.fold>summary{cursor:pointer;font-weight:800;padding:14px 16px;background
 details.fold>summary::-webkit-details-marker{display:none}
 details.fold>summary::after{content:" \25BE";opacity:.6}
 details.fold[open]>summary::after{content:" \25B4"}
+
+.gear-btn{font-size:22px;padding:6px 8px;border-radius:12px}
+html[data-theme="rose"]{--bg:#fbf0f2;--bg2:#f6dde4;--coral:#c2547a;--coral-d:#a03d61;--plum:#6b2d47;--jenn:#c2547a}
+html[data-theme="nuit"]{--bg:#e9eef7;--bg2:#d5dfef;--coral:#4a6fa5;--coral-d:#35547f;--plum:#22304d;--jenn:#7a9cc6;--nico:#35547f}
+html[data-theme="sauge"]{--bg:#f0f4ea;--bg2:#dde8d2;--coral:#6d8f5a;--coral-d:#51703f;--plum:#33452a;--sage:#6d8f5a}
+html[data-mode="clair"]{color-scheme:light;--bg:#f8f4ff;--ink:#2b2440;--muted:#6f6488;--card:rgba(255,255,255,.75)}
+html[data-mode="sombre"]{color-scheme:dark;--bg:#241b3a;--bg2:#2f2450;--ink:#f3edff;--muted:#c9bde0;--card:rgba(58,45,92,.6);--line:rgba(243,237,255,.2);--line-soft:rgba(243,237,255,.11)}
+.opt-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.opt-row:last-child{border-bottom:0}
+.opt-row .grow{flex:1}
+.switch{width:56px;height:32px;border-radius:999px;background:rgba(120,110,150,.35);position:relative;flex:none;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s}
+.switch.on{background:#7e4aa8}
+.switch.on::after{left:27px}
 </style>
 </head>
 <body>
@@ -1545,6 +1559,7 @@ details.fold[open]>summary::after{content:" \25B4"}
       <div class="head-spacer"></div>
       <div class="sync-pill" id="syncPill" title="État de la synchronisation"><span class="sync-dot" id="syncDot"></span><span id="syncText">…</span></div>
       <button class="me-btn" id="meBtn" aria-label="Changer de personne"></button>
+      <button class="gear-btn" data-go="options" aria-label="Options de l’application">⚙️</button>
     </div>
   </header>
 
@@ -1592,7 +1607,7 @@ details.fold[open]>summary::after{content:" \25B4"}
          à une heure aléatoire mais identique sur les deux téléphones.
          La photo de l'autre ne se révèle qu'après avoir envoyé la sienne ;
          en retard, on peut toujours l'envoyer dans la journée, sans punition. -->
-    <section class="onetap-relais" aria-label="Moment photo surprise">
+    <section class="onetap-relais" id="photoMomentSection" aria-label="Moment photo surprise">
       <h2>📸 Moment photo</h2>
       <p>20 minutes surprise dans la journée, pour vous envoyer une photo du moment.</p>
       <div id="photoMomentWrap" style="text-align:left"></div>
@@ -1794,8 +1809,45 @@ details.fold[open]>summary::after{content:" \25B4"}
     </form>
     <div id="envieWrap"></div>
     </main>
-</div>
 
+  <!-- OPTIONS : thème, notifications, interrupteurs. Réglages propres
+       à chaque téléphone (localStorage), pas synchronisés. -->
+  <main class="view" id="view-options">
+    <h1 class="greet">Options</h1>
+    <p class="sub">Les réglages de ce téléphone. Chacun les siens.</p>
+
+    <details class="fold" open><summary>🎨 Thème</summary>
+      <section class="card panel">
+        <div class="seg" id="themeSeg">
+          <button type="button" data-theme-choice="violet">Violet</button>
+          <button type="button" data-theme-choice="rose">Rose</button>
+          <button type="button" data-theme-choice="nuit">Bleu nuit</button>
+          <button type="button" data-theme-choice="sauge">Sauge</button>
+        </div>
+        <div class="seg" id="modeSeg" style="margin-top:10px">
+          <button type="button" data-mode-choice="auto">Auto</button>
+          <button type="button" data-mode-choice="clair">Clair</button>
+          <button type="button" data-mode-choice="sombre">Sombre</button>
+        </div>
+      </section>
+    </details>
+
+    <details class="fold" open><summary>🔔 Notifications</summary>
+      <section class="card panel" id="optionsNotif"></section>
+    </details>
+
+    <details class="fold" open><summary>✨ Dans l’appli</summary>
+      <section class="card panel" id="optionsToggles"></section>
+    </details>
+
+    <details class="fold"><summary>📱 Application et personne</summary>
+      <section class="card panel">
+        <button class="btn" type="button" data-action="install-app" style="width:100%;margin-bottom:10px">Installer l’application</button>
+        <button class="btn ghost" type="button" id="optionsSwitchPerson" style="width:100%">Changer de personne (Jenn / Nicolas)</button>
+      </section>
+    </details>
+  </main>
+</div>
 
 <nav class="bottom" aria-label="Navigation">
   <button data-go="home"><svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>Accueil</button>
@@ -5340,7 +5392,7 @@ document.addEventListener("submit", function(e){
 
 function renderAll(){
   preserveDrafts(function(){
-    renderEnquete(); renderQuestHub(); renderJeux(); renderEnvies(); renderHome(); renderPhotoMoment(); renderLove(); renderTell(); renderRelais(); renderPoints(); renderQuestionDates(); renderCourses(); renderNotes(); renderListes(); renderIdees(); renderSync(); renderInstallCard(); renderNotifCard();
+    renderEnquete(); renderQuestHub(); renderJeux(); renderEnvies(); renderHome(); renderPhotoMoment(); renderLove(); renderTell(); renderRelais(); renderPoints(); renderQuestionDates(); renderCourses(); renderNotes(); renderListes(); renderIdees(); renderSync(); renderInstallCard(); renderNotifCard(); if(typeof renderOptions === "function") renderOptions();
     checkEnvieActivations();
     var me = PEOPLE[profile];
     document.getElementById("meBtn").innerHTML = me ? avatar(profile) + '<span class="me-name">' + esc(me.short) + "</span>" : "";
@@ -6332,6 +6384,68 @@ function handleAckParam(){
   }catch(e){}
 }
 
+
+/* ---------- options (thème, notifications, interrupteurs) ---------- */
+var PREFS_KEY = "jennico.prefs";
+var prefs = { theme:"violet", mode:"auto", animaux:true, vibrations:true, momentPhoto:true };
+try{ var savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); for(var pk in savedPrefs) prefs[pk] = savedPrefs[pk]; }catch(e){}
+function savePrefs(){ try{ localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); }catch(e){} }
+function applyPrefs(){
+  document.documentElement.setAttribute("data-theme", prefs.theme);
+  document.documentElement.setAttribute("data-mode", prefs.mode);
+  var pm = document.getElementById("photoMomentSection");
+  if(pm) pm.style.display = prefs.momentPhoto ? "" : "none";
+  document.querySelectorAll("[data-theme-choice]").forEach(function(b){ b.classList.toggle("on", b.dataset.themeChoice === prefs.theme); });
+  document.querySelectorAll("[data-mode-choice]").forEach(function(b){ b.classList.toggle("on", b.dataset.modeChoice === prefs.mode); });
+}
+if(navigator.vibrate){
+  var realVibrate = navigator.vibrate.bind(navigator);
+  navigator.vibrate = function(p){ return prefs.vibrations ? realVibrate(p) : false; };
+}
+function renderOptions(){
+  applyPrefs();
+  var notif = document.getElementById("optionsNotif");
+  if(notif){
+    var perm = ("Notification" in window) ? Notification.permission : "unsupported";
+    var status = perm === "granted" ? "🔔 Activées sur ce téléphone : cœurs, relais et moment photo arrivent même appli fermée."
+      : perm === "denied" ? "🔕 Bloquées sur ce téléphone. Réglages du téléphone > Applications > Jenn + Nico (ou Chrome) > Notifications > Autoriser, puis rouvre l’appli."
+      : perm === "unsupported" ? "Non disponibles sur ce téléphone : les alertes s’affichent à l’ouverture."
+      : "Pas encore activées sur ce téléphone.";
+    notif.innerHTML = '<p style="margin:0 0 12px">' + status + '</p>' +
+      (perm === "default" ? '<button class="btn" type="button" data-action="notif-enable" style="width:100%">Activer les notifications</button>' : '') +
+      (perm === "granted" ? '<button class="btn ghost" type="button" id="optionsTestNotif" style="width:100%">Envoyer une notification de test</button>' : '');
+    var test = document.getElementById("optionsTestNotif");
+    if(test) test.addEventListener("click", function(){ localNotify("Jenn + Nico 💜", "Test : les notifications fonctionnent sur ce téléphone."); toast("Notification de test envoyée"); });
+  }
+  var tog = document.getElementById("optionsToggles");
+  if(tog){
+    var rows = [
+      ["animaux", "🐾 Forrest, Billie et Django", "Ils passent une tête de temps en temps"],
+      ["vibrations", "📳 Vibrations", "Petites vibrations sur les cœurs et relais"],
+      ["momentPhoto", "📸 Moment photo", "La fenêtre surprise de 20 minutes sur l’accueil"]
+    ];
+    tog.innerHTML = rows.map(function(r){
+      return '<div class="opt-row"><span class="grow"><strong>' + r[1] + '</strong><br><span class="meta">' + r[2] + '</span></span>' +
+        '<button type="button" class="switch' + (prefs[r[0]] ? " on" : "") + '" data-pref="' + r[0] + '" aria-label="' + r[1] + '"></button></div>';
+    }).join("");
+    tog.querySelectorAll("[data-pref]").forEach(function(b){
+      b.addEventListener("click", function(){
+        prefs[b.dataset.pref] = !prefs[b.dataset.pref];
+        savePrefs(); renderOptions();
+      });
+    });
+  }
+}
+document.addEventListener("click", function(e){
+  var t = e.target.closest("[data-theme-choice]");
+  if(t){ prefs.theme = t.dataset.themeChoice; savePrefs(); applyPrefs(); return; }
+  var m = e.target.closest("[data-mode-choice]");
+  if(m){ prefs.mode = m.dataset.modeChoice; savePrefs(); applyPrefs(); return; }
+  if(e.target.closest("#optionsSwitchPerson")){
+    document.getElementById("gate").classList.add("open");
+  }
+});
+
 /* ---------- démarrage ---------- */
 loadLocal();
 wireCoupleKey();
@@ -6339,6 +6453,7 @@ wirePhotoMoment();
 if(!profile) document.getElementById("gate").classList.add("open");
 go("home");
 renderAll();
+renderOptions();
 syncNow();
 initPwa();
 if(profile && firebaseReady() && "Notification" in window && Notification.permission === "granted")
@@ -6501,7 +6616,7 @@ document.addEventListener("visibilitychange", function(){ if(!document.hidden) s
     }); });
     slot.timer = setTimeout(function(){ hide(slot); }, rand(5200, 7800));
   }
-  function tryPop(){
+  function tryPop(){ if(typeof prefs !== "undefined" && !prefs.animaux){ scheduleNext(); return; }
     if(reducedMotion.matches){ scheduleTimer = setTimeout(tryPop, 120000); return; }
     /* jamais pendant une saisie, une fenêtre ou une alerte :
        on réessaie tranquillement bien plus tard */
