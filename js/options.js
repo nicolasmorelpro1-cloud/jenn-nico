@@ -21,7 +21,7 @@ function renderOptions(){
   if(notif){
     var perm = ("Notification" in window) ? Notification.permission : "unsupported";
     var status = perm === "granted" ? "🔔 Activées sur ce téléphone : cœurs, relais et moment photo arrivent même appli fermée."
-      : perm === "denied" ? "🔕 Bloquées sur ce téléphone. Réglages du téléphone > Applications > Jenn + Nico (ou Chrome) > Notifications > Autoriser, puis rouvre l’appli."
+      : perm === "denied" ? "🔕 Bloquées sur ce téléphone. Ouvre les Réglages du téléphone > Applications > Jenn + Nico (ou Chrome) > Notifications > Autoriser, puis reviens ici et rouvre l’appli."
       : perm === "unsupported" ? "Non disponibles sur ce téléphone : les alertes s’affichent à l’ouverture."
       : "Pas encore activées sur ce téléphone.";
     notif.innerHTML = '<p style="margin:0 0 12px">' + status + '</p>' +

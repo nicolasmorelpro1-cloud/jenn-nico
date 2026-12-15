@@ -166,7 +166,8 @@ function renderNotifCard(){
   card.hidden = false;
   if(Notification.permission === "denied"){
     card.innerHTML = '<h2>🔕 Notifications bloquées</h2>' +
-      '<p>Elles sont refusées sur ce téléphone. Pour les réactiver : réglages du téléphone &gt; Applications &gt; Jenn + Nico (ou Chrome) &gt; Notifications &gt; Autoriser. Ensuite, rouvre l’appli.</p>';
+      '<p>Elles sont refusées sur ce téléphone, il faut les autoriser dans les réglages :</p>' +
+      '<ol style="margin:8px 0;padding-left:22px;line-height:1.6"><li>Ouvre les <strong>Réglages</strong> du téléphone</li><li><strong>Applications</strong> &gt; <strong>Jenn + Nico</strong> (ou Chrome si tu ne la trouves pas)</li><li><strong>Notifications</strong> &gt; <strong>Autoriser</strong></li><li>Reviens ici et rouvre l’appli</li></ol>';
     return;
   }
   card.innerHTML = '<h2>🔔 Activer les notifications</h2>' +
@@ -415,7 +416,7 @@ function enableNotifications(){
   if(!("Notification" in window)){ toast("Notifications non disponibles sur ce téléphone"); return; }
   Notification.requestPermission().then(function(perm){
     renderAll();
-    if(perm !== "granted"){ toast("Pas de souci, les alertes s’afficheront à l’ouverture"); return; }
+    if(perm !== "granted"){ toast("Autorise-les dans Réglages > Applications > Jenn + Nico > Notifications"); return; }
     toast("Notifications autorisées 🔔");
     if(firebaseReady()) registerFirebasePush();
   });
