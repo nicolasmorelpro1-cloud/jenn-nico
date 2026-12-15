@@ -66,7 +66,7 @@ function renderLove(){
   var received = alive(state.love).filter(function(l){ return l.to===meWho; }).length;
   var myMood = state.moods && state.moods[meWho] && state.moods[meWho].date===todayKey() ? state.moods[meWho].mood : null;
   var theirMood = state.moods && state.moods[otherKey] && state.moods[otherKey].date===todayKey() ? state.moods[otherKey].mood : null;
-  var hist = alive(state.love).slice().sort(byNewest).slice(0,4);
+  var hist = alive(state.love).slice().sort(byNewest).slice(0,20);
   el.innerHTML =
     '<div class="love-top">' + avatar(meWho,"lg") +
       '<button class="big-heart" data-action="love-heart" aria-label="Envoyer un cœur à '+esc(other.short)+'">' +
@@ -89,7 +89,7 @@ function renderLove(){
       '<button class="btn ghost small" data-action="love-night">🌙 Bonne nuit</button>' +
       '<button class="btn ghost small" data-action="love-edit-presets">✎ Mes messages</button>' +
     "</div>" +
-    (hist.length ? '<div class="love-hist">' + hist.map(function(l){
+    (hist.length ? '<details class="fold" style="margin-top:14px"><summary>💌 Nos cœurs et petits mots, avec l’heure</summary><div class="love-hist">' + hist.map(function(l){
         var mine = l.from===meWho;
         var label;
         if(l.type==="heart") label = mine ? "Cœur envoyé à "+other.short : "Cœur reçu de "+PEOPLE[l.from].short;
@@ -97,8 +97,8 @@ function renderLove(){
         else label = (mine?"→ ":"← ") + (l.text || "Mot doux");
         var clickable = (l.type==="surprise" && !mine && !l.revealed);
         return '<div class="mini-row"'+(clickable?' data-action="love-open-surprise" data-id="'+l.id+'" role="button" tabindex="0" style="cursor:pointer"':"")+'>' +
-          avatar(l.from,true)+"<span>"+loveSymbol(l)+'</span><span class="grow">'+esc(label)+'</span><span class="meta">'+relTime(l.createdAt)+"</span></div>";
-      }).join("") + "</div>" : "");
+          avatar(l.from,true)+"<span>"+loveSymbol(l)+'</span><span class="grow">'+esc(label)+'</span><span class="meta">'+new Date(l.createdAt).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+" · "+new Date(l.createdAt).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+"</span></div>";
+      }).join("") + "</div></details>" : "");
 }
 var loveQueue = [], loveShowing = null;
 function checkLoveInbox(){
