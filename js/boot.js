@@ -10,6 +10,21 @@ window.addEventListener("error", function(){
 
 /* ---------- démarrage ---------- */
 loadLocal();
+/* Archive photo locale : le démarrage n'attend pas IndexedDB.
+   Une fois prête, on archive l'état local, on allège les photos
+   de plus de 7 jours déjà archivées, puis on re-rend le moment. */
+if(typeof photoArchive !== "undefined"){
+  photoArchive.init().then(function(){
+    photoArchive.archiveFromState();
+    setTimeout(function(){
+      try{
+        state.photoMoments = mergePhotoMoments(state.photoMoments || [], []);
+        saveLocal();
+      }catch(e){}
+      renderPhotoMoment();
+    }, 500);
+  });
+}
 wireCoupleKey();
 wirePhotoMoment();
 if(!profile) document.getElementById("gate").classList.add("open");

@@ -1,0 +1,12 @@
+{
+  "name": "jenn-nico",
+  "private": true,
+  "description": "Appli de couple Jenn + Nico (PWA statique, aucun build)",
+  "scripts": {
+    "test": "node tests/photo-archive.test.js"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.0.0",
+    "jsdom": "^25.0.0"
+  }
+}

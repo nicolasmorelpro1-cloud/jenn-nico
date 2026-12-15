@@ -145,8 +145,26 @@ function mergeGroceryAlerts(local, remote){
 
 /* Moment photo : une entrée par jour, la photo et le cœur de chacun
    fusionnent par personne pour ne jamais s'écraser entre téléphones.
-   On garde 31 jours maximum : les photos sont compressées avant envoi. */
+   Les métadonnées (at, late, cœurs) restent 120 jours dans l'état :
+   le script s'en sert pour le push « Moment photo ». Les photos,
+   elles, ne restent que 7 jours dans l'état synchronisé ; avant
+   toute suppression, elles sont archivées dans IndexedDB sur ce
+   téléphone (js/photo-archive.js). Si IndexedDB est indisponible,
+   on garde les photos 14 jours, puis on les supprime. On ne touche
+   jamais à entries[who].at et on ne supprime jamais l'objet entry. */
+function photoDayAge(dayId){
+  var p = String(dayId).split("-");
+  if(p.length !== 3) return 0;
+  var day = new Date(+p[0], +p[1]-1, +p[2]);
+  var t = new Date(); t.setHours(0,0,0,0);
+  return Math.round((t.getTime() - day.getTime()) / 86400000);
+}
 function mergePhotoMoments(local, remote){
+  /* Archiver d'abord tout ce qui entre dans la fusion : une photo
+     reçue ou déjà là ne doit jamais être supprimée sans copie. */
+  if(typeof photoArchive !== "undefined"){
+    try{ photoArchive.capture(local); photoArchive.capture(remote); }catch(e){}
+  }
   var map = {};
   (local||[]).concat(remote||[]).forEach(function(day){
     if(!day || !day.id) return;
@@ -162,9 +180,31 @@ function mergePhotoMoments(local, remote){
     cur.deleted = !!(cur.deleted || day.deleted);
     cur.updatedAt = Math.max(cur.updatedAt||0, day.updatedAt||0);
   });
-  return Object.keys(map).map(function(k){ return map[k]; })
+  var days = Object.keys(map).map(function(k){ return map[k]; })
     .sort(function(a,b){ return String(b.id).localeCompare(String(a.id)); })
-    .slice(0,7); /* rétention 7 jours dans l’état synchronisé */
+    .filter(function(day){ return photoDayAge(day.id) < 120; })
+    .slice(0,120);
+  /* Alléger l'état : photos de plus de 7 jours supprimées seulement
+     si ce téléphone les a archivées. Tant que l'archive n'est pas
+     prête, on ne supprime rien. Archive indisponible : 14 jours. */
+  var archiveReady = typeof photoArchive !== "undefined" && photoArchive.ready;
+  var archiveOk = archiveReady && photoArchive.ok;
+  if(archiveReady){
+    days.forEach(function(day){
+      var age = photoDayAge(day.id);
+      if(age < 7) return;
+      ["nico","jenn"].forEach(function(who){
+        var entry = day.entries && day.entries[who];
+        if(!entry || !entry.photo) return;
+        if(archiveOk){
+          if(photoArchive.has(day.id + "|" + who, entry.at)) delete entry.photo;
+        } else if(age >= 14){
+          delete entry.photo;
+        }
+      });
+    });
+  }
+  return days;
 }
 function mergeState(remote){
   if(!remote || remote.version!==1) return;
@@ -232,6 +272,7 @@ function mergeState(remote){
   });
   state.history = hist.slice(0,30);
   state.updatedAt = Math.max(state.updatedAt||0, remote.updatedAt||0);
+  if(typeof photoArchive !== "undefined") photoArchive.archiveFromState();
 }
 /* ---------- clé de couple (jamais dans GitHub) ----------
    Saisie une fois par téléphone, gardée en localStorage, envoyée

@@ -15,7 +15,7 @@
    ============================================================ */
 "use strict";
 
-var VERSION = "jenn-nico-v16";
+var VERSION = "jenn-nico-v17";
 var CORE = [
   "./",
   "./index.html",
@@ -39,6 +39,7 @@ var CORE = [
   "./js/listes.js",
   "./js/love.js",
   "./js/options.js",
+  "./js/photo-archive.js",
   "./js/photo.js",
   "./js/pwa.js",
   "./js/quetes.js",

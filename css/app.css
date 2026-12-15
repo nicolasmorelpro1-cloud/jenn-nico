@@ -1469,6 +1469,10 @@ h3,.panel h3,.note h3,.list-head h3,.idea h3,.feat-row h3,
 .photo-archive-grid figure{margin:0;min-width:0}
 .photo-archive-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:13px;display:block}
 .photo-archive-grid figcaption{font-size:11.5px;color:var(--muted);font-weight:650;margin-top:4px}
+.photo-album-all{margin-top:10px}
+.photo-album-all summary{cursor:pointer;font-weight:800;color:var(--ink);padding:8px 0}
+.photo-album-month{margin:16px 0 4px;font-size:15px;font-weight:850;color:var(--ink);text-transform:capitalize}
+.photo-album-grid{grid-template-columns:repeat(2,1fr)}
 @media (max-width:380px){.photo-pair{gap:8px}.photo-moment-card{padding:14px}}
 details.fold{margin:14px 0}
 details.fold>summary{cursor:pointer;font-weight:800;padding:14px 16px;background:rgba(255,255,255,.55);border:1px solid var(--line-soft);border-radius:16px;list-style:none}
