@@ -15,7 +15,7 @@
    ============================================================ */
 "use strict";
 
-var VERSION = "jenn-nico-v19";
+var VERSION = "jenn-nico-v20";
 var CORE = [
   "./",
   "./index.html",
@@ -54,9 +54,7 @@ self.addEventListener("install", function (event) {
     caches.open(VERSION).then(function (cache) {
       return cache.addAll(CORE);
     })
-    /* Pas de skipWaiting ici : la nouvelle version attend le feu
-       vert de l'utilisateur (bouton « Mettre à jour »), ou le
-       prochain lancement complet de l'appli. */
+    .then(function () { return self.skipWaiting(); })
   );
 });
 

@@ -162,7 +162,14 @@ function notifStatusHtml(){
 function renderNotifCard(){
   var card = document.getElementById("notifCard");
   if(!card) return;
-  if(!("Notification" in window) || Notification.permission === "granted"){ card.hidden = true; card.innerHTML = ""; return; }
+  if(!("Notification" in window)){ card.hidden = true; card.innerHTML = ""; return; }
+  if(Notification.permission === "granted"){
+    card.hidden = false;
+    card.innerHTML = '<h2>🔔 Notifications activées</h2>' +
+      '<p>Teste-les sur ce téléphone :</p>' +
+      '<button class="btn" type="button" data-action="notif-test">Envoyer une notification de test</button>';
+    return;
+  }
   card.hidden = false;
   if(Notification.permission === "denied"){
     card.innerHTML = '<h2>🔕 Notifications bloquées</h2>' +
