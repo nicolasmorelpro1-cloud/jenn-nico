@@ -80,7 +80,7 @@ function renderPhotoMoment(){
     status = '<span class="photo-moment-badge live">📸 C’est maintenant</span>' +
       '<span class="photo-moment-count">' + left + ' min</span>' +
       '<span class="meta">pour envoyer ta photo du moment</span>';
-    action = '<button class="btn" type="button" data-action="photo-send">📸 Envoyer ma photo</button>';
+    action = '<button class="btn" type="button" data-action="photo-camera">📸 Prendre une photo</button> <button class="btn ghost" type="button" data-action="photo-send">🖼️ Choisir dans la galerie</button>';
   } else if(before && !mine){
     status = '<span class="photo-moment-badge">✦ Surprise du jour</span>' +
       '<span class="meta">La fenêtre de 20 minutes tombera entre 9h et 21h, à la même heure sur vos deux téléphones.</span>';
@@ -88,11 +88,11 @@ function renderPhotoMoment(){
     status = '<span class="photo-moment-badge">🌙 Fenêtre passée</span>' +
       '<span class="meta">Elle était de ' + photoTime(win.start) + ' à ' + photoTime(win.end) +
       '. Tu peux encore envoyer ta photo aujourd’hui, en douceur.</span>';
-    action = '<button class="btn" type="button" data-action="photo-send">📷 Envoyer ma photo quand même</button>';
+    action = '<button class="btn" type="button" data-action="photo-camera">📸 Prendre une photo</button> <button class="btn ghost" type="button" data-action="photo-send">🖼️ Choisir dans la galerie</button>';
   } else {
     status = '<span class="photo-moment-badge">💛 Ta photo est envoyée</span>' +
       '<span class="meta">Celle de ' + esc(PEOPLE[other].short) + ' se révélera dès qu’elle arrivera.</span>';
-    action = '<button class="btn ghost small" type="button" data-action="photo-send">Remplacer ma photo</button>';
+    action = '<button class="btn ghost small" type="button" data-action="photo-camera">📸 Reprendre une photo</button> <button class="btn ghost small" type="button" data-action="photo-send">🖼️ Remplacer depuis la galerie</button>';
   }
   if(theirs && !mine){
     status += '<span class="meta">' + esc(PEOPLE[other].short) + ' a déjà envoyé la sienne.</span>';
@@ -207,6 +207,19 @@ function savePhotoMoment(dataUrl){
   toast(revealed ? "📸 Moment révélé à deux ♥" : "📸 Photo envoyée à " + PEOPLE[otherWho()].short + " 💛");
 }
 function wirePhotoMoment(){
+  var cam = document.getElementById("photoMomentCamera");
+  if(cam && !cam.dataset.wired){
+    cam.dataset.wired = "1";
+    cam.addEventListener("change", function(e){
+      var f = e.target.files && e.target.files[0];
+      cam.value = "";
+      if(!f) return;
+      var dt = null;
+      try{ dt = new DataTransfer(); dt.items.add(f); }catch(err){}
+      var inp = document.getElementById("photoMomentInput");
+      if(dt && inp){ inp.files = dt.files; inp.dispatchEvent(new Event("change")); }
+    });
+  }
   var input = document.getElementById("photoMomentInput");
   if(!input || input.dataset.wired) return;
   input.dataset.wired = "1";

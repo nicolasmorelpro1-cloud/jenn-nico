@@ -126,6 +126,11 @@ document.addEventListener("click", function(e){
     var i = state.ideas.filter(function(x){ return x.id===id; })[0];
     if(i){ i.deleted = true; i.updatedAt = now(); }
   });
+  else if(action === "photo-camera"){
+    wirePhotoMoment();
+    var camIn = document.getElementById("photoMomentCamera");
+    if(camIn) camIn.click();
+  }
   else if(action === "photo-send"){
     wirePhotoMoment();
     document.getElementById("photoMomentInput").click();
