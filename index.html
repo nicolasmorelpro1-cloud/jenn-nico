@@ -6227,22 +6227,6 @@ function switchPane(pane){
 }
 document.getElementById("segListes").addEventListener("click", function(){ switchPane("listes"); });
 document.getElementById("segMaison").addEventListener("click", function(){ switchPane("maison"); });
-document.getElementById("segChoix").addEventListener("click", function(){ switchNouveautes("choix"); });
-document.getElementById("segVosIdees").addEventListener("click", function(){ switchNouveautes("vosidees"); });
-document.getElementById("vosIdeesForm").addEventListener("submit", function(e){
-  e.preventDefault();
-  var text = document.getElementById("vosIdeesText").value.trim();
-  if(!text){ toast("Écris un petit mot d’abord 💌"); return; }
-  mutate(function(){
-    state.featureIdeas = state.featureIdeas || [];
-    state.featureIdeas.push({ id:uid(), text:text, by:profile, status:"attente",
-      createdAt:now(), updatedAt:now() });
-  });
-  document.getElementById("vosIdeesText").value = "";
-  toast("Envoyé à Zelda 💌 Elle le lira et préparera la suite");
-  if(navigator.vibrate) navigator.vibrate(40);
-});
-
 /* ---------- installation sur le téléphone (PWA, Chrome Android) ----------
    La carte « Installer sur le téléphone » de l’accueil reste visible
    tant que l’appli n’est pas installée. Dès qu’elle tourne en plein
