@@ -1471,6 +1471,30 @@ h3,.panel h3,.note h3,.list-head h3,.idea h3,.feat-row h3,
   .cat-pop.show .cat-tilt,.cat-pop .cat-eyes,.cat-pop .cat-heart{animation:none}
   .cat-rain{display:none}
 }
+
+/* Moment photo surprise : 20 minutes, même heure sur les deux téléphones */
+.photo-moment-card{text-align:left;padding:18px}
+.photo-moment-live{border:2px solid var(--coral);box-shadow:0 12px 34px rgba(176,74,104,.22)}
+.photo-moment-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.photo-moment-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(126,74,168,.13);color:var(--ink);font-size:13px;font-weight:800}
+.photo-moment-badge.live{background:var(--coral);color:#fff}
+.photo-moment-count{font-size:22px;font-weight:850;color:var(--coral-d)}
+.photo-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.photo-slot{min-width:0}
+.photo-slot img,.photo-locked{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:18px;display:block;background:rgba(126,74,168,.10)}
+.photo-locked{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--ink);font-weight:800}
+.photo-locked img{position:absolute;inset:0;width:100%;height:100%;filter:blur(22px) saturate(1.2);transform:scale(1.12);opacity:.72}
+.photo-locked span{position:relative;z-index:1;background:rgba(255,253,247,.88);border-radius:999px;padding:8px 12px}
+.photo-slot figcaption{font-size:13px;color:var(--muted);font-weight:650;margin-top:7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.photo-heart{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-family:var(--sans);font-weight:800;color:var(--ink);cursor:pointer}
+.photo-heart.on{border-color:var(--coral);color:var(--coral-d);background:rgba(217,106,140,.12)}
+.photo-archive{margin-top:14px;text-align:left}
+.photo-archive summary{cursor:pointer;font-weight:800;color:var(--ink);padding:8px 0}
+.photo-archive-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.photo-archive-grid figure{margin:0;min-width:0}
+.photo-archive-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:13px;display:block}
+.photo-archive-grid figcaption{font-size:11.5px;color:var(--muted);font-weight:650;margin-top:4px}
+@media (max-width:380px){.photo-pair{gap:8px}.photo-moment-card{padding:14px}}
 </style>
 </head>
 <body>
@@ -1555,6 +1579,18 @@ h3,.panel h3,.note h3,.list-head h3,.idea h3,.feat-row h3,
       <div class="onetap-relais-grid" id="onetapRelais"></div>
       <button class="onetap-more" data-toggle-panel="homeRelais" aria-expanded="false">Tout le relais, la nuit pour Alice…</button>
       <section class="home-panel relais-card" id="homeRelais" hidden></section>
+    </section>
+
+
+    <!-- Moment photo surprise : chaque jour, une fenêtre de 20 minutes
+         à une heure aléatoire mais identique sur les deux téléphones.
+         La photo de l'autre ne se révèle qu'après avoir envoyé la sienne ;
+         en retard, on peut toujours l'envoyer dans la journée, sans punition. -->
+    <section class="onetap-relais" aria-label="Moment photo surprise">
+      <h2>📸 Moment photo</h2>
+      <p>20 minutes surprise dans la journée, pour vous envoyer une photo du moment.</p>
+      <div id="photoMomentWrap" style="text-align:left"></div>
+      <input id="photoMomentInput" type="file" accept="image/*" hidden>
     </section>
 
     <!-- Double cœur sur l’accueil : quelques envies du moment, un cœur
@@ -1973,7 +2009,7 @@ var LOVE_CATALOG = [
   "Mon canard","Ma canarde","Étoile filante","Rose pour toi","Rien à répondre"
 ];
 var homeLoveExpanded = false;
-function freshState(){ return { version:1, updatedAt:0, groceries:[], groceryAlerts:[], notes:[], lists:[], tasks:[], ideas:[], history:[], love:[], lovePresets:null, lovePresetsUpdatedAt:0, moods:{}, dates:[], answers:[], relay:[], tell:[], nightGuard:null, pushSubs:{}, points:[], rewards:[], games:[], featureVotes:{}, featureIdeas:[], envieHearts:{}, envies:[], intimate:{ consent:{}, pinHash:"", pinUpdatedAt:0, updatedAt:0 } }; }
+function freshState(){ return { version:1, updatedAt:0, groceries:[], groceryAlerts:[], notes:[], lists:[], tasks:[], ideas:[], history:[], love:[], lovePresets:null, lovePresetsUpdatedAt:0, moods:{}, dates:[], answers:[], relay:[], tell:[], nightGuard:null, pushSubs:{}, points:[], rewards:[], games:[], featureVotes:{}, featureIdeas:[], envieHearts:{}, envies:[], photoMoments:[], intimate:{ consent:{}, pinHash:"", pinUpdatedAt:0, updatedAt:0 } }; }
 function lovePresets(){ return (state.lovePresets && state.lovePresets.length) ? state.lovePresets : LOVE_DEFAULTS; }
 /* « Fier de toi » s’accorde avec celle ou celui qui l’envoie. */
 function loveWordLabel(w){ return (w === "Fier de toi" && profile === "jenn") ? "Fière de toi" : w; }
@@ -2174,6 +2210,30 @@ function mergeGroceryAlerts(local, remote){
   });
   return merged;
 }
+
+/* Moment photo : une entrée par jour, la photo et le cœur de chacun
+   fusionnent par personne pour ne jamais s'écraser entre téléphones.
+   On garde 31 jours maximum : les photos sont compressées avant envoi. */
+function mergePhotoMoments(local, remote){
+  var map = {};
+  (local||[]).concat(remote||[]).forEach(function(day){
+    if(!day || !day.id) return;
+    var cur = map[day.id];
+    if(!cur){ map[day.id] = JSON.parse(JSON.stringify(day)); return; }
+    cur.entries = cur.entries || {}; cur.hearts = cur.hearts || {};
+    ["nico","jenn"].forEach(function(who){
+      var cand = day.entries && day.entries[who], have = cur.entries[who];
+      if(cand && (!have || (cand.at||0) > (have.at||0))) cur.entries[who] = cand;
+      var hc = day.hearts && day.hearts[who], hh = cur.hearts[who];
+      if(hc && (!hh || (hc.at||0) > (hh.at||0))) cur.hearts[who] = hc;
+    });
+    cur.deleted = !!(cur.deleted || day.deleted);
+    cur.updatedAt = Math.max(cur.updatedAt||0, day.updatedAt||0);
+  });
+  return Object.keys(map).map(function(k){ return map[k]; })
+    .sort(function(a,b){ return String(b.id).localeCompare(String(a.id)); })
+    .slice(0,31);
+}
 function mergeState(remote){
   if(!remote || remote.version!==1) return;
   state.groceries = mergeCollection(state.groceries, remote.groceries);
@@ -2186,6 +2246,7 @@ function mergeState(remote){
   state.ideas     = mergeHeartCollection(state.ideas, remote.ideas);
   /* envies libres + cartes d’envie : cœurs fusionnés par personne */
   state.envies = mergeHeartCollection(state.envies || [], remote.envies || []);
+  state.photoMoments = mergePhotoMoments(state.photoMoments || [], remote.photoMoments || []);
   state.envieHearts = state.envieHearts || {};
   Object.keys(remote.envieHearts || {}).forEach(function(cid){
     state.envieHearts[cid] = mergeHeartsInto(state.envieHearts[cid] || {}, remote.envieHearts[cid]);
@@ -3214,6 +3275,181 @@ document.getElementById("loveSheetSave").addEventListener("click", function(){
   }
   closeLoveSheet();
 });
+
+
+/* ---------- moment photo surprise ----------
+   Même principe que les applis « 20 minutes pour poster » : chaque jour,
+   une fenêtre de 20 minutes tombe à une heure aléatoire entre 9h et 21h.
+   L'heure est calculée depuis la date, donc identique sur les deux
+   téléphones sans serveur. La photo de l'autre reste floutée tant qu'on
+   n'a pas envoyé la sienne. Passée la fenêtre, l'envoi reste possible
+   toute la journée, marqué « en douceur », jamais puni.
+   Limite honnête : sans Firebase actif, pas de push garanti appli fermée ;
+   l'alerte apparaît à l'ouverture, à la synchro, et si l'appli est ouverte
+   quand la fenêtre commence. */
+var LS_PHOTO_ALERT = "jennico.v1.photoMomentAlert";
+function photoMomentWindow(dateKey){
+  var seed = 2166136261, text = "jenn-nico-photo-" + dateKey;
+  for(var i=0;i<text.length;i++){
+    seed ^= text.charCodeAt(i);
+    seed = Math.imul(seed, 16777619);
+  }
+  seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+  var minute = 9*60 + (Math.abs(seed) % (12*60));
+  var parts = dateKey.split("-");
+  var start = new Date(+parts[0], +parts[1]-1, +parts[2], Math.floor(minute/60), minute%60, 0, 0);
+  return { start:start.getTime(), end:start.getTime() + 20*60*1000 };
+}
+function photoMomentDay(dateKey){
+  return alive(state.photoMoments || []).filter(function(d){ return d.id === dateKey; })[0] || null;
+}
+function photoTime(ts){
+  return new Date(ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+}
+function photoSlot(who, entry, revealed, win){
+  var person = PEOPLE[who];
+  var caption = avatar(who,true) + "<span>" + esc(person.short) + "</span>";
+  if(entry && validPhoto(entry.photo)){
+    var late = win && entry.at > win.end;
+    caption += "<span>· " + photoTime(entry.at) + (late ? " · en douceur" : " · dans les 20 min ✦") + "</span>";
+    if(revealed){
+      return '<figure class="photo-slot"><img src="' + esc(entry.photo) + '" alt="Photo du moment de ' + esc(person.short) + '">' +
+        "<figcaption>" + caption + "</figcaption></figure>";
+    }
+    return '<figure class="photo-slot"><div class="photo-locked"><img src="' + esc(entry.photo) + '" alt="">' +
+      "<span>🔒 À révéler avec ta photo</span></div><figcaption>" + caption + "</figcaption></figure>";
+  }
+  return '<figure class="photo-slot"><div class="photo-locked"><span>📷 En attente</span></div>' +
+    "<figcaption>" + caption + "</figcaption></figure>";
+}
+function renderPhotoMoment(){
+  var wrap = document.getElementById("photoMomentWrap");
+  if(!wrap) return;
+  if(!profile){ wrap.innerHTML = ""; return; }
+  var me = profile, other = otherWho(), key = todayKey(), win = photoMomentWindow(key);
+  var day = photoMomentDay(key) || { entries:{}, hearts:{} };
+  var mine = day.entries && day.entries[me], theirs = day.entries && day.entries[other];
+  var t = now(), live = t >= win.start && t < win.end, before = t < win.start;
+  var both = !!(mine && theirs);
+  var status, action = "";
+  if(both){
+    status = '<span class="photo-moment-badge">♥ Moment révélé à deux</span>' +
+      '<span class="meta">Fenêtre de ' + photoTime(win.start) + ' à ' + photoTime(win.end) + '</span>';
+  } else if(live && !mine){
+    var left = Math.max(1, Math.ceil((win.end - t)/60000));
+    status = '<span class="photo-moment-badge live">📸 C’est maintenant</span>' +
+      '<span class="photo-moment-count">' + left + ' min</span>' +
+      '<span class="meta">pour envoyer ta photo du moment</span>';
+    action = '<button class="btn" type="button" data-action="photo-send">📸 Envoyer ma photo</button>';
+  } else if(before && !mine){
+    status = '<span class="photo-moment-badge">✦ Surprise du jour</span>' +
+      '<span class="meta">La fenêtre de 20 minutes tombera entre 9h et 21h, à la même heure sur vos deux téléphones.</span>';
+  } else if(!mine){
+    status = '<span class="photo-moment-badge">🌙 Fenêtre passée</span>' +
+      '<span class="meta">Elle était de ' + photoTime(win.start) + ' à ' + photoTime(win.end) +
+      '. Tu peux encore envoyer ta photo aujourd’hui, en douceur.</span>';
+    action = '<button class="btn" type="button" data-action="photo-send">📷 Envoyer ma photo quand même</button>';
+  } else {
+    status = '<span class="photo-moment-badge">💛 Ta photo est envoyée</span>' +
+      '<span class="meta">Celle de ' + esc(PEOPLE[other].short) + ' se révélera dès qu’elle arrivera.</span>';
+    action = '<button class="btn ghost small" type="button" data-action="photo-send">Remplacer ma photo</button>';
+  }
+  if(theirs && !mine){
+    status += '<span class="meta">' + esc(PEOPLE[other].short) + ' a déjà envoyé la sienne.</span>';
+  }
+  var heartOn = !!(day.hearts && day.hearts[me] && day.hearts[me].on);
+  var heartOther = !!(day.hearts && day.hearts[other] && day.hearts[other].on);
+  var archive = alive(state.photoMoments || []).filter(function(d){
+    return d.id !== key && d.entries && d.entries.nico && d.entries.jenn;
+  }).slice(0,6);
+  var archiveHtml = "";
+  if(archive.length){
+    archiveHtml = '<details class="photo-archive"><summary>Nos derniers moments photo</summary>' +
+      '<div class="photo-archive-grid">' + archive.map(function(d){
+        var label = new Date(d.id + "T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+        return ["nico","jenn"].map(function(who){
+          var e = d.entries[who];
+          return validPhoto(e.photo)
+            ? '<figure><img src="' + esc(e.photo) + '" alt="Moment photo de ' + esc(PEOPLE[who].short) + '"><figcaption>' +
+              esc(PEOPLE[who].short) + ' · ' + esc(label) + '</figcaption></figure>' : "";
+        }).join("");
+      }).join("") + "</div></details>";
+  }
+  wrap.innerHTML = '<section class="card photo-moment-card' + (live && !mine ? " photo-moment-live" : "") + '">' +
+    '<div class="photo-moment-status">' + status + "</div>" +
+    (action ? '<div class="love-actions" style="justify-content:flex-start;margin:0 0 4px">' + action + "</div>" : "") +
+    '<div class="photo-pair">' +
+      photoSlot(me, mine, true, win) +
+      photoSlot(other, theirs, both, win) +
+    "</div>" +
+    (both ? '<div class="love-actions" style="justify-content:flex-start;margin-top:12px">' +
+      '<button class="photo-heart' + (heartOn ? " on" : "") + '" type="button" data-action="photo-heart" data-id="' + key + '">' +
+      (heartOn ? "♥ Ton cœur est là" : "♡ Mettre un cœur") + "</button>" +
+      (heartOther ? '<span class="meta">♥ ' + esc(PEOPLE[other].short) + ' a mis un cœur</span>' : "") +
+      "</div>" : "") +
+    archiveHtml +
+    "</section>";
+}
+function checkPhotoMomentAlert(){
+  if(!profile) return;
+  var key = todayKey(), win = photoMomentWindow(key), t = now();
+  if(t < win.start || t >= win.end) return;
+  var day = photoMomentDay(key);
+  if(day && day.entries && day.entries[profile]) return;
+  var seen = "";
+  try{ seen = localStorage.getItem(LS_PHOTO_ALERT) || ""; }catch(e){}
+  if(seen === key) return;
+  try{ localStorage.setItem(LS_PHOTO_ALERT, key); }catch(e){}
+  toast("📸 Moment photo ! 20 minutes pour envoyer ta photo à " + PEOPLE[otherWho()].short);
+  if(navigator.vibrate) navigator.vibrate([90,60,90]);
+}
+function savePhotoMoment(dataUrl){
+  var key = todayKey(), win = photoMomentWindow(key), at = now();
+  var revealed = false;
+  mutate(function(){
+    state.photoMoments = state.photoMoments || [];
+    var day = state.photoMoments.filter(function(d){ return d.id === key; })[0];
+    if(!day){
+      day = { id:key, entries:{}, hearts:{}, createdAt:at, updatedAt:at };
+      state.photoMoments.push(day);
+    }
+    day.entries = day.entries || {}; day.hearts = day.hearts || {};
+    day.entries[profile] = { photo:dataUrl, at:at, late:at > win.end };
+    day.updatedAt = at;
+    state.photoMoments = mergePhotoMoments(state.photoMoments, []);
+    award(profile, "photo", 5, "Moment photo envoyé à " + PEOPLE[otherWho()].short, "photo-" + key);
+    revealed = !!(day.entries[otherWho()]);
+  });
+  toast(revealed ? "📸 Moment révélé à deux ♥" : "📸 Photo envoyée à " + PEOPLE[otherWho()].short + " 💛");
+}
+function wirePhotoMoment(){
+  var input = document.getElementById("photoMomentInput");
+  if(!input || input.dataset.wired) return;
+  input.dataset.wired = "1";
+  input.addEventListener("change", function(e){
+    var file = e.target.files && e.target.files[0];
+    input.value = "";
+    if(!file) return;
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function(){
+      var sizes = [900,760,620], qualities = [0.68,0.62,0.56], dataUrl = "";
+      for(var i=0;i<sizes.length;i++){
+        var scale = Math.min(1, sizes[i]/Math.max(img.width,img.height));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width*scale));
+        canvas.height = Math.max(1, Math.round(img.height*scale));
+        canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+        dataUrl = canvas.toDataURL("image/jpeg", qualities[i]);
+        if(dataUrl.length < 520000) break;
+      }
+      URL.revokeObjectURL(url);
+      if(validPhoto(dataUrl)) savePhotoMoment(dataUrl);
+      else toast("Cette photo est trop lourde, essaie-en une autre 📷");
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); toast("Je n’ai pas pu lire cette photo 📷"); };
+    img.src = url;
+  });
+}
 
 /* ---------- question du jour & nos dates ---------- */
 function renderQuestionDates(){
@@ -4876,7 +5112,7 @@ var FEATURES = [
     { id:"roue-decisions", title:"Roue des décisions", desc:"Qui choisit le film, le resto, la corvée ? La roue tranche, en riant.", here:false }
   ]},
   { group:"Souvenirs & douceur", items:[
-    { id:"photo-jour", title:"Photo du jour à deux", desc:"Une photo par jour, gardée dans votre album rien qu’à vous.", here:false },
+    { id:"photo-jour", title:"Moment photo surprise", desc:"Chaque jour, 20 minutes à une heure aléatoire pour vous envoyer une photo ; celle de l’autre se révèle après la tienne.", here:true },
     { id:"playlist", title:"Playlist à deux", desc:"Vos chansons du moment, ajoutées chacun de votre côté.", here:false },
     { id:"compte-rebours", title:"Compte à rebours retrouvailles", desc:"Les jours avant le week-end, les vacances, le prochain moment à deux.", here:true },
     { id:"carte-lieux", title:"Carte de nos lieux", desc:"Vos endroits : premier resto, balades, lieux qui comptent.", here:false },
@@ -5109,7 +5345,7 @@ document.addEventListener("submit", function(e){
 
 function renderAll(){
   preserveDrafts(function(){
-    renderEnquete(); renderQuestHub(); renderJeux(); renderEnvies(); renderNouveautes(); renderVosIdees(); renderHome(); renderLove(); renderTell(); renderRelais(); renderPoints(); renderQuestionDates(); renderCourses(); renderNotes(); renderListes(); renderIdees(); renderSync(); renderInstallCard();
+    renderEnquete(); renderQuestHub(); renderJeux(); renderEnvies(); renderNouveautes(); renderVosIdees(); renderHome(); renderPhotoMoment(); renderLove(); renderTell(); renderRelais(); renderPoints(); renderQuestionDates(); renderCourses(); renderNotes(); renderListes(); renderIdees(); renderSync(); renderInstallCard();
     checkEnvieActivations();
     var me = PEOPLE[profile];
     document.getElementById("meBtn").innerHTML = me ? avatar(profile) + '<span class="me-name">' + esc(me.short) + "</span>" : "";
@@ -5216,6 +5452,19 @@ document.addEventListener("click", function(e){
   else if(action === "idea-delete") mutate(function(){
     var i = state.ideas.filter(function(x){ return x.id===id; })[0];
     if(i){ i.deleted = true; i.updatedAt = now(); }
+  });
+  else if(action === "photo-send"){
+    wirePhotoMoment();
+    document.getElementById("photoMomentInput").click();
+  }
+  else if(action === "photo-heart") mutate(function(){
+    var day = (state.photoMoments || []).filter(function(d){ return d.id === id; })[0];
+    if(day){
+      day.hearts = day.hearts || {};
+      var cur = day.hearts[profile];
+      day.hearts[profile] = { on:!(cur && cur.on), at:now() };
+      day.updatedAt = now();
+    }
   });
   else if(action === "love-heart"){ sendLove("heart",""); toast("Cœur envoyé à " + PEOPLE[otherWho()].short + " ❤️"); if(navigator.vibrate) navigator.vibrate(40); }
   else if(action === "love-expand"){ homeLoveExpanded = !homeLoveExpanded; renderHomeLoveWords(); if(navigator.vibrate) navigator.vibrate(20); }
@@ -6091,6 +6340,7 @@ function handleAckParam(){
 /* ---------- démarrage ---------- */
 loadLocal();
 wireCoupleKey();
+wirePhotoMoment();
 if(!profile) document.getElementById("gate").classList.add("open");
 go("home");
 renderAll();
@@ -6099,6 +6349,8 @@ initPwa();
 if(profile && firebaseReady() && "Notification" in window && Notification.permission === "granted")
   setTimeout(registerFirebasePush, 1500);
 setTimeout(checkLoveInbox, 800);
+setTimeout(checkPhotoMomentAlert, 1200);
+setInterval(function(){ if(!document.hidden){ renderPhotoMoment(); checkPhotoMomentAlert(); } }, 30000);
 setInterval(function(){ if(!document.hidden){ syncNow(); checkLoveInbox(); } }, CONFIG.SYNC_EVERY_MS);
 window.addEventListener("online", function(){ renderSync(); syncNow(); toast("Retour du réseau — synchronisation"); });
 window.addEventListener("offline", function(){ renderSync(); toast("Hors ligne — tout reste enregistré ici"); });
