@@ -15,13 +15,37 @@
    ============================================================ */
 "use strict";
 
-var VERSION = "jenn-nico-v15";
+var VERSION = "jenn-nico-v16";
 var CORE = [
   "./",
   "./index.html",
   "./manifest.json",
+  "./css/app.css",
+  "./img/couple.svg",
+  "./img/nico.svg",
+  "./img/jenn.svg",
+  "./img/icon-192.svg",
+  "./img/icon-180.svg",
   "./icon-192.svg",
-  "./icon-512.svg"
+  "./icon-512.svg",
+  "./js/actions.js",
+  "./js/animaux.js",
+  "./js/boot.js",
+  "./js/config.js",
+  "./js/courses.js",
+  "./js/enquete.js",
+  "./js/envies.js",
+  "./js/jeux.js",
+  "./js/listes.js",
+  "./js/love.js",
+  "./js/options.js",
+  "./js/photo.js",
+  "./js/pwa.js",
+  "./js/quetes.js",
+  "./js/relais-tell.js",
+  "./js/state.js",
+  "./js/sync.js",
+  "./js/ui.js"
 ];
 
 self.addEventListener("install", function (event) {
@@ -100,8 +124,8 @@ self.addEventListener("push", function (event) {
   try { actions = JSON.parse(d.actions || "[]"); } catch (e) { actions = []; }
   event.waitUntil(self.registration.showNotification(n.title || "Jenn + Nico 💜", {
     body: n.body || "",
-    icon: "icon-192.svg",
-    badge: "icon-192.svg",
+    icon: "img/icon-192.svg",
+    badge: "img/icon-192.svg",
     vibrate: d.urgent === "1" ? [200, 80, 200, 80, 200] : [120, 60, 120],
     tag: d.tag || (d.type && d.id ? d.type + "-" + d.id : "jennico"),
     renotify: true,

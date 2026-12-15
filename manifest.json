@@ -12,9 +12,9 @@
   "theme_color": "#3d2a63",
   "icons": [
     {
-      "src": "icon-192.svg",
+      "src": "img/icon-192.svg",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     },
     {
