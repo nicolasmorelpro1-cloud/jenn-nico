@@ -1573,6 +1573,10 @@ h3,.panel h3,.note h3,.list-head h3,.idea h3,.feat-row h3,
       <section class="home-panel love-card" id="homeLove" hidden></section>
     </section>
 
+    <!-- Notifications : bouton visible sur l'accueil tant qu'elles ne
+         sont pas activées sur ce téléphone, puis la carte disparaît. -->
+    <section class="card install-card" id="notifCard" aria-label="Activer les notifications" hidden></section>
+
     <section class="onetap-relais" aria-label="Demander un relais en un tap">
       <h2>Besoin d’un relais&nbsp;?</h2>
       <p>Un tap, sans avoir à expliquer.</p>
@@ -3612,6 +3616,20 @@ function notifStatusHtml(){
   return '<div class="night-row"><span>🔔</span><span class="grow">Recevoir les cœurs et les demandes de relais tout de suite, même appli fermée ?</span>' +
     '<button class="btn small" data-action="notif-enable">Activer</button></div>';
 }
+function renderNotifCard(){
+  var card = document.getElementById("notifCard");
+  if(!card) return;
+  if(!("Notification" in window) || Notification.permission === "granted"){ card.hidden = true; card.innerHTML = ""; return; }
+  card.hidden = false;
+  if(Notification.permission === "denied"){
+    card.innerHTML = '<h2>🔕 Notifications bloquées</h2>' +
+      '<p>Elles sont refusées sur ce téléphone. Pour les réactiver : réglages du téléphone &gt; Applications &gt; Jenn + Nico (ou Chrome) &gt; Notifications &gt; Autoriser. Ensuite, rouvre l’appli.</p>';
+    return;
+  }
+  card.innerHTML = '<h2>🔔 Activer les notifications</h2>' +
+    '<p>Pour recevoir les cœurs, les demandes de relais et le moment photo tout de suite, même appli fermée.</p>' +
+    '<button class="btn" type="button" data-action="notif-enable">Activer les notifications</button>';
+}
 function renderRelais(){
   var el = document.getElementById("homeRelais");
   var otherKey = (profile || "nico") === "nico" ? "jenn" : "nico";
@@ -5345,7 +5363,7 @@ document.addEventListener("submit", function(e){
 
 function renderAll(){
   preserveDrafts(function(){
-    renderEnquete(); renderQuestHub(); renderJeux(); renderEnvies(); renderNouveautes(); renderVosIdees(); renderHome(); renderPhotoMoment(); renderLove(); renderTell(); renderRelais(); renderPoints(); renderQuestionDates(); renderCourses(); renderNotes(); renderListes(); renderIdees(); renderSync(); renderInstallCard();
+    renderEnquete(); renderQuestHub(); renderJeux(); renderEnvies(); renderNouveautes(); renderVosIdees(); renderHome(); renderPhotoMoment(); renderLove(); renderTell(); renderRelais(); renderPoints(); renderQuestionDates(); renderCourses(); renderNotes(); renderListes(); renderIdees(); renderSync(); renderInstallCard(); renderNotifCard();
     checkEnvieActivations();
     var me = PEOPLE[profile];
     document.getElementById("meBtn").innerHTML = me ? avatar(profile) + '<span class="me-name">' + esc(me.short) + "</span>" : "";
