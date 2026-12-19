@@ -15,7 +15,7 @@
    ============================================================ */
 "use strict";
 
-var VERSION = "jenn-nico-v26";
+var VERSION = "jenn-nico-v27";
 var CORE = [
   "./",
   "./index.html",
@@ -123,8 +123,17 @@ self.addEventListener("push", function (event) {
   var d = payload.data || {};
   var actions = [];
   try { actions = JSON.parse(d.actions || "[]"); } catch (e) { actions = []; }
-  event.waitUntil(self.registration.showNotification(n.title || "Jenn + Nico 💜", {
-    body: n.body || "",
+  var at = parseInt(d.at, 10) || Date.now();
+  var body = n.body || d.body || "";
+  if (!/à \d{2}:\d{2}/.test(body)) {
+    var hhmm;
+    try { hhmm = new Date(at).toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit", timeZone:"Europe/Paris"}); }
+    catch (e) { hhmm = new Date(at).toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"}); }
+    body += " · à " + hhmm;
+  }
+  event.waitUntil(self.registration.showNotification(n.title || d.title || "Jenn + Nico 💜", {
+    body: body,
+    timestamp: at,
     icon: "img/icon-notif.svg",
     badge: "img/badge.svg",
     vibrate: d.urgent === "1" ? [200, 80, 200, 80, 200] : [120, 60, 120],
@@ -132,7 +141,7 @@ self.addEventListener("push", function (event) {
     renotify: true,
     requireInteraction: d.urgent === "1",
     actions: actions,
-    data: { url: d.url || "./", type: d.type || "", id: d.id || "" }
+    data: { url: d.url || "./", type: d.type || "", id: d.id || "", at: at }
   }));
 });
 

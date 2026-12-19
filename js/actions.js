@@ -201,7 +201,9 @@ document.addEventListener("click", function(e){
     toast("Cette nuit pour Alice : " + PEOPLE[next].short + " 🌙");
   }
   else if(action === "notif-enable") enableNotifications();
-  else if(action === "notif-test"){ if(("Notification" in window) && Notification.permission === "granted"){ localNotify("Jenn + Nico 💜", "Test : les notifications fonctionnent sur ce téléphone."); toast("Notification de test envoyée"); } else toast("Active d’abord les notifications dans les réglages du téléphone"); }
+  else if(action === "notif-repair") repairNotifications();
+  else if(action === "notif-server-test") serverPushTest();
+  else if(action === "notif-test"){ if(("Notification" in window) && Notification.permission === "granted"){ localNotify("Jenn + Nico 💜", "Test local : affichage OK sur ce téléphone, sans prouver le push fermé."); toast("Test local envoyé"); } else toast("Active d’abord les notifications dans les réglages du téléphone"); }
   else if(action === "install-app") installApp();
   else if(action === "reward-add") mutate(function(){
     state.rewards.push({ id:uid(), title:el.dataset.title, cost:parseInt(el.dataset.cost,10)||50,

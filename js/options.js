@@ -20,15 +20,26 @@ function renderOptions(){
   var notif = document.getElementById("optionsNotif");
   if(notif){
     var perm = ("Notification" in window) ? Notification.permission : "unsupported";
-    var status = perm === "granted" ? "🔔 Activées sur ce téléphone : cœurs, relais et moment photo arrivent même appli fermée."
-      : perm === "denied" ? "🔕 Bloquées sur ce téléphone. Ouvre les Réglages du téléphone > Applications > Jenn + Nico (ou Chrome) > Notifications > Autoriser, puis reviens ici et rouvre l’appli."
+    var d = (typeof pushDiag === "function") ? pushDiag() : {};
+    var hasFid = !!(profile && state.pushSubs && state.pushSubs[profile] && state.pushSubs[profile].fid);
+    var ready = perm === "granted" && hasFid && d.syncedAt;
+    var status = perm === "denied" ? "🔕 Bloquées sur ce téléphone. Ouvre les Réglages du téléphone > Applications > Jenn + Nico (ou Chrome) > Notifications > Autoriser, puis reviens ici."
       : perm === "unsupported" ? "Non disponibles sur ce téléphone : les alertes s’affichent à l’ouverture."
+      : ready ? "🔔 Push appli fermée prêt : ce téléphone est enregistré et synchronisé."
+      : perm === "granted" ? "⚠️ Permission accordée, mais le push appli fermée n’est pas encore confirmé sur ce téléphone."
       : "Pas encore activées sur ce téléphone.";
-    notif.innerHTML = '<p style="margin:0 0 12px">' + status + '</p>' +
-      (perm === "default" ? '<button class="btn" type="button" data-action="notif-enable" style="width:100%">Activer les notifications</button>' : '') +
-      (perm === "granted" ? '<button class="btn ghost" type="button" id="optionsTestNotif" style="width:100%">Envoyer une notification de test</button>' : '');
-    var test = document.getElementById("optionsTestNotif");
-    if(test) test.addEventListener("click", function(){ localNotify("Jenn + Nico 💜", "Test : les notifications fonctionnent sur ce téléphone."); toast("Notification de test envoyée"); });
+    var lastPush = d.lastServerPush ? ("dernier envoi serveur : " + (d.lastServerPush.sent||0) + " accepté(s), " + (d.lastServerPush.skipped||0) + " ignoré(s)" + (d.lastServerPushAt ? " à " + notifTime(d.lastServerPushAt) : "")) : "dernier envoi serveur : aucun test";
+    var diag = '<p class="meta" style="line-height:1.7;margin:0 0 12px">' +
+      "Permission : " + (perm === "granted" ? "oui" : perm) + "<br>" +
+      "Téléphone enregistré Firebase : " + (hasFid ? "oui" : "non") + "<br>" +
+      "Enregistrement synchronisé au serveur : " + (d.syncedAt ? "oui, à " + notifTime(d.syncedAt) : "non") + "<br>" +
+      lastPush + "<br>Version : v27" +
+      (d.lastError ? "<br>Dernière erreur : " + esc(d.lastError) : "") + '</p>';
+    notif.innerHTML = '<p style="margin:0 0 12px">' + status + '</p>' + diag +
+      (perm !== "granted" ? '<button class="btn" type="button" data-action="notif-enable" style="width:100%;margin-bottom:10px">Activer les notifications</button>' : '') +
+      '<button class="btn" type="button" data-action="notif-repair" style="width:100%;margin-bottom:10px">Réparer / réenregistrer les notifications</button>' +
+      '<button class="btn ghost" type="button" data-action="notif-server-test" style="width:100%;margin-bottom:10px">Vrai test push serveur, puis fermer l’appli</button>' +
+      '<button class="btn ghost" type="button" data-action="notif-test" style="width:100%">Test local seulement</button>';
   }
   var tog = document.getElementById("optionsToggles");
   if(tog){

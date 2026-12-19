@@ -340,7 +340,13 @@ function syncNow(){
   post({ action:"load", key:coupleKey() })
     .then(function(res){
       if(keyError(res)){ onKeyRefused(); throw new Error("cle"); }
-      if(res && res.ok && res.data){ mergeState(res.data); saveLocal(); renderAll(); checkLoveInbox(); handleAckParam(); }
+      if(res && res.ok && res.data){
+        var localSub = profile && state.pushSubs && state.pushSubs[profile];
+        var remoteSub = profile && res.data.pushSubs && res.data.pushSubs[profile];
+        mergeState(res.data); saveLocal(); renderAll(); checkLoveInbox(); handleAckParam();
+        if(localSub && remoteSub && localSub.fid && localSub.fid === remoteSub.fid && typeof setPushDiag === "function")
+          setPushDiag({registered:true, fidPresent:true, syncedAt:now(), lastError:""});
+      }
       else throw new Error("load refuse");
     })
     .then(function(){

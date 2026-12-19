@@ -12,6 +12,7 @@
  * Contrat (POST text/plain pour éviter le préflight CORS) :
  *   POST {action:"load", key}        -> {ok:true, data:{...}}
  *   POST {action:"save", key, data}  -> {ok:true, savedAt, push:{...}}
+ *   POST {action:"pushTest", key, to} -> push serveur vers soi-même
  *   GET  ?action=load&key=...        -> idem (test manuel seulement ;
  *                                        l'appli lit en POST pour que
  *                                        la clé ne soit pas dans l'URL)
@@ -114,6 +115,19 @@ function doPost(e) {
     finally { lockLoad.releaseLock(); }
   }
 
+  if (body.action === 'pushTest') {
+    if (!PEOPLE[body.to]) return json_({ ok: false, error: 'destinataire invalide' });
+    var dataTest = readData_();
+    var atTest = Date.now();
+    var pushTest = notifyNotes_(dataTest, [{
+      to: body.to, title: '💜 Test push Jenn + Nico',
+      body: 'Test serveur reçu appli fermée', type: 'test',
+      id: 'test-' + atTest, at: atTest, urgent: true,
+      actions: [{ action: 'open', title: 'Ouvrir' }]
+    }]);
+    return json_({ ok: true, push: pushTest, at: atTest });
+  }
+
   if (body.action !== 'save' || !body.data || body.data.version !== 1) {
     return json_({ ok: false, error: 'donnees invalides' });
   }
@@ -142,15 +156,21 @@ function byId_(arr) {
   (arr || []).forEach(function (x) { if (x && x.id) map[x.id] = x; });
   return map;
 }
+function parisTime_(at) {
+  return Utilities.formatDate(new Date(at || Date.now()), 'Europe/Paris', 'HH:mm');
+}
 function notificationsFor_(oldData, newData) {
   var out = [];
   var nowMs = Date.now();
   function recent(item) {
     return item && !item.deleted && item.createdAt && (nowMs - item.createdAt) < PUSH_RECENT_MS;
   }
-  function add(to, title, body, type, id, urgent, actions) {
+  function add(to, title, body, type, id, urgent, actions, at) {
     if (!PEOPLE[to]) return;
-    out.push({ to: to, title: title, body: body, type: type, id: id,
+    var when = at || nowMs;
+    out.push({ to: to, title: title,
+               body: body + ' · à ' + parisTime_(when),
+               type: type, id: id, at: when,
                urgent: !!urgent, actions: actions || [] });
   }
   var heartBtn = [{ action: 'open', title: '♥' }];
@@ -159,23 +179,23 @@ function notificationsFor_(oldData, newData) {
   (newData.love || []).forEach(function (it) {
     if (oldLove[it.id] || !recent(it)) return;
     var from = PEOPLE[it.from] || 'Ton amour';
-    if (it.type === 'heart') add(it.to, '💜 Un cœur pour toi', from + ' pense à toi, très fort.', 'love', it.id, false, heartBtn);
-    else if (it.text) add(it.to, '💜 ' + from, it.text, 'love', it.id, false, heartBtn);
+    if (it.type === 'heart') add(it.to, '💜 Un cœur pour toi', from + ' pense à toi, très fort.', 'love', it.id, false, heartBtn, it.createdAt);
+    else if (it.text) add(it.to, '💜 ' + from, it.text, 'love', it.id, false, heartBtn, it.createdAt);
   });
 
   var oldRelay = byId_(oldData.relay);
   (newData.relay || []).forEach(function (it) {
     var before = oldRelay[it.id];
     if (!before && recent(it)) {
-      var urgent = /urgent/i.test(it.text || '');
+      var urgent = true; /* tout relais, dont surcharge mentale, part en priorité haute */
       add(it.to, (it.icon || '🤲') + ' Relais demandé',
           (PEOPLE[it.from] || 'Ton amour') + ' : ' + (it.text || ''),
           'relay', it.id, urgent,
-          [{ action: 'ack-relay', title: 'Je prends le relais' }, { action: 'open', title: '♥' }]);
+          [{ action: 'ack-relay', title: 'Je prends le relais' }, { action: 'open', title: '♥' }], it.createdAt);
     } else if (before && !before.ackBy && it.ackBy) {
       add(it.from, '💜 Relais pris',
           (PEOPLE[it.ackBy] || 'Ton amour') + ' prend le relais. Respire.',
-          'relay-ack', it.id, false, heartBtn);
+          'relay-ack', it.id, false, heartBtn, it.ackAt || it.updatedAt);
     }
   });
 
@@ -183,7 +203,7 @@ function notificationsFor_(oldData, newData) {
   (newData.groceryAlerts || []).forEach(function (it) {
     if (oldGrocery[it.id] || !recent(it)) return;
     add(it.to, '🛒 Petit mot courses', it.text || 'Un petit mot courses t’attend.',
-        'grocery', it.id, false, [{ action: 'open', title: 'Voir la liste' }]);
+        'grocery', it.id, false, [{ action: 'open', title: 'Voir la liste' }], it.createdAt);
   });
 
   /* « Te dire » : jamais le contenu, juste une présence douce. */
@@ -193,10 +213,10 @@ function notificationsFor_(oldData, newData) {
     if (!before && recent(it)) {
       add(it.to, '💜 Un mot doux t’attend',
           (PEOPLE[it.from] || 'Ton amour') + ' a quelque chose à te dire, en douceur.',
-          'tell', it.id, false, heartBtn);
+          'tell', it.id, false, heartBtn, it.createdAt);
     } else if (before && !before.reply && it.reply) {
       add(it.from, '💜 Réponse en douceur', 'Une réponse t’attend dans Jenn + Nico.',
-          'tell-reply', it.id, false, heartBtn);
+          'tell-reply', it.id, false, heartBtn, it.replyAt || it.updatedAt);
     }
   });
 
@@ -213,7 +233,7 @@ function notificationsFor_(oldData, newData) {
       add(to, '📸 Moment photo',
           (PEOPLE[who] || 'Ton amour') + ' vient d’envoyer sa photo. À toi !',
           'photo', day.id + '-' + who, false,
-          [{ action: 'open', title: 'Voir' }]);
+          [{ action: 'open', title: 'Voir' }], entry.at);
     });
   });
 
@@ -221,7 +241,9 @@ function notificationsFor_(oldData, newData) {
 }
 
 function notifyNew_(oldData, newData) {
-  var notes = notificationsFor_(oldData || {}, newData || {});
+  return notifyNotes_(newData, notificationsFor_(oldData || {}, newData || {}));
+}
+function notifyNotes_(newData, notes) {
   var result = { sent: 0, skipped: 0 };
   if (!notes.length) return result;
   var p = props_();
@@ -241,7 +263,7 @@ function notifyNew_(oldData, newData) {
       result.sent++;
     } catch (err) {
       result.skipped++;
-      result.lastError = String(err && err.message || err);
+      result.lastError = String(err && err.message || err).slice(0, 240);
     }
   });
   return result;
@@ -295,13 +317,16 @@ function sendFcm_(fid, note, appUrl) {
     data: {
       type: note.type,
       id: String(note.id || ''),
+      title: note.title,
+      body: note.body,
+      at: String(note.at || Date.now()),
       url: appUrl,
       urgent: note.urgent ? '1' : '0',
       tag: note.type + '-' + note.id,
       actions: JSON.stringify(note.actions || [])
     },
     webpush: {
-      headers: { Urgency: note.urgent ? 'high' : 'normal', TTL: '86400' },
+      headers: { Urgency: note.urgent ? 'high' : 'normal', TTL: note.urgent ? '3600' : '86400' },
       fcm_options: { link: appUrl }
     },
     android: { priority: note.urgent ? 'HIGH' : 'NORMAL' }
@@ -317,7 +342,7 @@ function sendFcm_(fid, note, appUrl) {
     });
   var code = res.getResponseCode();
   if (code < 200 || code >= 300) {
-    throw new Error('FCM envoi refusé (' + code + ')');
+    throw new Error('FCM envoi refusé (' + code + ') ' + String(res.getContentText() || '').slice(0, 180));
   }
 }
 
@@ -362,8 +387,8 @@ function checkPhotoMoment() {
       sendFcm_(sub.fid, {
         title: '📸 Moment photo !',
         body: '20 minutes pour envoyer ta photo à ' +
-              (who === 'nico' ? 'Jenn' : 'Nico') + '.',
-        type: 'photo-window', id: dateKey, urgent: false,
+              (who === 'nico' ? 'Jenn' : 'Nico') + '. · à ' + parisTime_(Date.now()),
+        type: 'photo-window', id: dateKey, at: Date.now(), urgent: true,
         actions: [{ action: 'open', title: 'Envoyer ma photo' }]
       }, appUrl);
       sentAny = true;

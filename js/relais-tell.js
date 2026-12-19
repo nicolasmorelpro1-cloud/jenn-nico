@@ -108,43 +108,109 @@ function tonightGuard(){
    reste ; le script Apps Script envoie le push à l’autre
    téléphone. Aucun secret ici : config Web + VAPID publique. */
 var fcmRegistering = false;
-function registerFirebasePush(){
-  if(fcmRegistering || !firebaseReady() || !profile) return;
-  if(!("serviceWorker" in navigator)) return;
+var PUSH_DIAG_KEY = "jennico.pushDiag.v1";
+function pushDiag(){ try{ return JSON.parse(localStorage.getItem(PUSH_DIAG_KEY)||"{}"); }catch(e){ return {}; } }
+function setPushDiag(patch){
+  var d = pushDiag(); Object.assign(d, patch || {});
+  try{ localStorage.setItem(PUSH_DIAG_KEY, JSON.stringify(d)); }catch(e){}
+  if(typeof renderOptions === "function") renderOptions();
+  if(typeof renderNotifCard === "function") renderNotifCard();
+  return d;
+}
+function notifTime(at){
+  var d = new Date(at || Date.now());
+  try{ return d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Paris"}); }
+  catch(e){ return d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); }
+}
+function withNotifTime(body, at){
+  body = String(body || "");
+  return /à \d{2}:\d{2}/.test(body) ? body : body + " · à " + notifTime(at);
+}
+function registerFirebasePush(force){
+  if(fcmRegistering || !firebaseReady() || !profile) return Promise.resolve(false);
+  if(!("serviceWorker" in navigator)){ setPushDiag({lastError:"Service worker non disponible", lastErrorAt:now()}); return Promise.resolve(false); }
+  if(!("Notification" in window) || Notification.permission !== "granted") return Promise.resolve(false);
   fcmRegistering = true;
+  setPushDiag({registering:true, lastAttemptAt:now()});
   var base = "https://www.gstatic.com/firebasejs/12.14.0/";
-  Promise.all([
+  return Promise.all([
     import(base + "firebase-app.js"),
     import(base + "firebase-messaging.js"),
     navigator.serviceWorker.register(CONFIG.PUSH.SW_PATH)
   ]).then(function(mods){
     var appMod = mods[0], msgMod = mods[1], reg = mods[2];
-    var app = appMod.initializeApp(CONFIG.FIREBASE);
+    var app;
+    try{ app = appMod.getApp(); }catch(e){ app = appMod.initializeApp(CONFIG.FIREBASE); }
     var messaging = msgMod.getMessaging(app);
     msgMod.onRegistered(messaging, function(fid){
       if(!fid || !profile) return;
       var cur = state.pushSubs && state.pushSubs[profile];
-      if(cur && cur.fid === fid) return;
+      var same = !!(cur && cur.fid === fid);
+      var d = pushDiag();
+      /* Même FID mais jamais confirmé par le serveur : on réécrit
+         updatedAt pour forcer une vraie resynchronisation. */
       mutate(function(){
         state.pushSubs = state.pushSubs || {};
         state.pushSubs[profile] = { fid:fid, updatedAt:now() };
       });
-      toast("Notifications instantanées actives 🔔");
+      setPushDiag({registered:true, registeredAt:now(), fidPresent:true,
+        syncedAt:(same && d.syncedAt) ? d.syncedAt : null,
+        lastError:"", registering:false});
+      if(force) toast("Téléphone réenregistré, synchronisation en cours 🔔");
+    });
+    if(msgMod.onUnregistered) msgMod.onUnregistered(messaging, function(){
+      setPushDiag({registered:false, fidPresent:false, syncedAt:null, lastError:"Enregistrement retiré par Firebase", lastErrorAt:now()});
     });
     msgMod.onMessage(messaging, function(payload){
       var n = (payload && payload.notification) || {};
-      if(n.title) toast(n.title + (n.body ? " — " + n.body : ""));
+      var data = (payload && payload.data) || {};
+      var at = parseInt(data.at,10) || now();
+      var title = n.title || "Jenn + Nico 💜";
+      var body = withNotifTime(n.body || "", at);
+      setPushDiag({lastReceivedAt:now()});
+      if(document.hidden) localNotify(title, body, at);
+      else toast(title + (body ? " — " + body : ""));
       syncNow();
     });
     return msgMod.register(messaging, {
       vapidKey: CONFIG.PUSH.VAPID_PUBLIC_KEY,
       serviceWorkerRegistration: reg
     });
-  }).catch(function(){
-    toast("Autorisées, mais l’envoi instantané n’est pas encore actif");
-  }).then(function(){ fcmRegistering = false; });
+  }).then(function(){
+    setPushDiag({registering:false});
+    return true;
+  }).catch(function(err){
+    var msg = String((err && (err.code || err.message)) || err || "erreur inconnue").slice(0,180);
+    setPushDiag({registering:false, registered:false, lastError:msg, lastErrorAt:now()});
+    toast("Notifications : réparation incomplète, voir Options");
+    return false;
+  }).then(function(ok){ fcmRegistering = false; return ok; });
 }
-
+function repairNotifications(){
+  if(!("Notification" in window)){ toast("Notifications non disponibles sur ce téléphone"); return; }
+  Notification.requestPermission().then(function(perm){
+    if(perm !== "granted"){ toast("Autorise-les dans Réglages > Applications > Jenn + Nico > Notifications"); renderOptions(); return; }
+    setPushDiag({syncedAt:null, lastError:""});
+    registerFirebasePush(true).then(function(){ setTimeout(syncNow, 800); });
+  });
+}
+function serverPushTest(){
+  if(!profile || !coupleKey()){ toast("Ouvre d’abord l’appli avec ta clé de couple"); return; }
+  toast("Test serveur envoyé, ferme l’appli…");
+  fetch(CONFIG.SYNC_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify({action:"pushTest", key:coupleKey(), to:profile})})
+  .then(function(r){ return r.json(); })
+  .then(function(res){
+    var push = (res && res.push) || {};
+    setPushDiag({lastServerPush:push, lastServerPushAt:now(),
+      lastError:(res && res.ok) ? "" : "Serveur notifications pas encore à jour"});
+    if(res && res.ok && push.sent) toast("Push serveur accepté à " + notifTime(now()) + " : ferme l’appli pour vérifier");
+    else toast("Push serveur non confirmé : voir le diagnostic dans Options");
+  }).catch(function(){
+    setPushDiag({lastError:"Test serveur injoignable", lastErrorAt:now()});
+    toast("Test serveur injoignable");
+  });
+}
 function firebaseReady(){ return !!(CONFIG.FIREBASE.apiKey && CONFIG.FIREBASE.projectId && CONFIG.PUSH.VAPID_PUBLIC_KEY); }
 function notifStatusHtml(){
   if(!("Notification" in window))
@@ -152,9 +218,11 @@ function notifStatusHtml(){
   if(Notification.permission === "denied")
     return '<p class="meta" style="margin-top:12px">🔕 Notifications refusées sur ce téléphone : les alertes s’afficheront à l’ouverture de Jenn + Nico. Pour les activer, passez par les réglages du navigateur.</p>';
   if(Notification.permission === "granted"){
-    return firebaseReady()
-      ? '<p class="meta" style="margin-top:12px">🔔 Notifications instantanées actives sur ce téléphone.</p>'
-      : '<p class="meta" style="margin-top:12px">🔔 Notifications autorisées. L’envoi instantané arrive bientôt ; en attendant, l’alerte s’affiche dès l’ouverture de Jenn + Nico.</p>';
+    var d = pushDiag();
+    var ok = d.registered && d.syncedAt;
+    return '<p class="meta" style="margin-top:12px">' + (ok
+      ? "🔔 Push appli fermée prêt sur ce téléphone."
+      : "⚠️ Permission accordée, mais push appli fermée pas encore confirmé. Va dans Options > Notifications > Réparer.") + '</p>';
   }
   return '<div class="night-row"><span>🔔</span><span class="grow">Recevoir les cœurs et les demandes de relais tout de suite, même appli fermée ?</span>' +
     '<button class="btn small" data-action="notif-enable">Activer</button></div>';
@@ -165,9 +233,9 @@ function renderNotifCard(){
   if(!("Notification" in window)){ card.hidden = true; card.innerHTML = ""; return; }
   if(Notification.permission === "granted"){
     card.hidden = false;
-    card.innerHTML = '<h2>🔔 Notifications activées</h2>' +
-      '<p>Teste-les sur ce téléphone :</p>' +
-      '<button class="btn" type="button" data-action="notif-test">Envoyer une notification de test</button>';
+    card.innerHTML = '<h2>🔔 Notifications</h2>' +
+      '<p>Le test local ne prouve pas le push appli fermée. Le vrai test est dans Options.</p>' +
+      '<button class="btn" type="button" data-action="notif-test">Envoyer un test local</button>';
     return;
   }
   card.hidden = false;
@@ -263,7 +331,7 @@ function showRelais(item, isAck){
   }
   document.getElementById("relaisOverlay").classList.add("open");
   if(navigator.vibrate) navigator.vibrate(item.text && item.text.indexOf("Urgent")===0 ? [200,80,200,80,200] : [120,60,120]);
-  if(document.hidden) localNotify("Jenn + Nico — relais", (PEOPLE[item.from]||{}).short + " : " + item.text);
+  if(document.hidden) localNotify("Jenn + Nico — relais", (PEOPLE[item.from]||{}).short + " : " + item.text, item.createdAt);
 }
 function closeRelais(){
   relaisShowing = null;
@@ -329,7 +397,7 @@ function showGroceryAlert(batch){
   if(document.hidden){
     var from = PEOPLE[groceryShowing.from] || PEOPLE.nico;
     localNotify("Jenn + Nico — courses 💛",
-      from.short + " : " + grocerySummaryText(items));
+      from.short + " : " + grocerySummaryText(items), groceryShowing.createdAt);
   }
 }
 function renderGroceryAlert(){
@@ -404,11 +472,12 @@ function celebrate(text, icon){
   celebrateTimer = setTimeout(function(){ el.classList.remove("open"); el.innerHTML = ""; }, 3000);
 }
 /* ---------- notifications ---------- */
-function localNotify(title, body){
+function localNotify(title, body, at){
   if(!("Notification" in window) || Notification.permission !== "granted") return;
   if("serviceWorker" in navigator){
     navigator.serviceWorker.ready.then(function(reg){
-      return reg.showNotification(title, { body:body, icon: "img/icon-notif.svg", badge: "img/badge.svg" });
+      return reg.showNotification(title, { body:withNotifTime(body, at), icon: "img/icon-notif.svg", badge: "img/badge.svg",
+        tag:"jennico-local-" + (at || now()), renotify:true, timestamp:at || now() });
     }).catch(function(){});
   }
 }
